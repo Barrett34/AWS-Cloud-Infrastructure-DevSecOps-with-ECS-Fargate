@@ -1,1 +1,9 @@
 node_modules/
+# Terraform local files
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+
+# Terraform variable files can contain sensitive values
+*.tfvars
