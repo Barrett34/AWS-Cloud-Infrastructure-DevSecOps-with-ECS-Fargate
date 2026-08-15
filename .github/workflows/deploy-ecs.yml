@@ -1,0 +1,101 @@
+name: Deploy to ECS
+
+on:
+  push:
+    branches:
+      - gitops
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: us-east-2
+  AWS_ACCOUNT_ID: 190771706951
+  ECR_REGISTRY: 190771706951.dkr.ecr.us-east-2.amazonaws.com
+
+  FRONTEND_REPO: techchallenge1-frontend
+  BACKEND_REPO: techchallenge1-backend
+
+  ECS_CLUSTER: techchallenge1-cluster
+  FRONTEND_SERVICE: techchallenge1-frontend-service
+  BACKEND_SERVICE: techchallenge1-backend-service
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Download the repository code into the GitHub Actions runner.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Use GitHub OIDC to assume the AWS IAM role.
+      # No permanent AWS access keys are stored in GitHub.
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::190771706951:role/techchallenge1-github-actions-role
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Authenticate Docker with Amazon ECR.
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # Build the Express backend Docker image.
+      - name: Build backend image
+        run: |
+          docker build \
+            -t $BACKEND_REPO:latest \
+            ./backend
+
+      # Build the React frontend Docker image.
+      - name: Build frontend image
+        run: |
+          docker build \
+            -t $FRONTEND_REPO:latest \
+            ./frontend
+
+      # Add the ECR repository address to both Docker images.
+      - name: Tag Docker images
+        run: |
+          docker tag \
+            $BACKEND_REPO:latest \
+            $ECR_REGISTRY/$BACKEND_REPO:latest
+
+          docker tag \
+            $FRONTEND_REPO:latest \
+            $ECR_REGISTRY/$FRONTEND_REPO:latest
+
+      # Upload the new images to Amazon ECR.
+      - name: Push images to ECR
+        run: |
+          docker push $ECR_REGISTRY/$BACKEND_REPO:latest
+          docker push $ECR_REGISTRY/$FRONTEND_REPO:latest
+
+      # Tell ECS to launch new backend and frontend tasks.
+      # Because the task definitions use :latest,
+      # forcing a new deployment makes ECS pull the newest images.
+      - name: Deploy backend to ECS
+        run: |
+          aws ecs update-service \
+            --cluster $ECS_CLUSTER \
+            --service $BACKEND_SERVICE \
+            --force-new-deployment \
+            --region $AWS_REGION
+
+      - name: Deploy frontend to ECS
+        run: |
+          aws ecs update-service \
+            --cluster $ECS_CLUSTER \
+            --service $FRONTEND_SERVICE \
+            --force-new-deployment \
+            --region $AWS_REGION
+
+      # Wait until ECS finishes replacing the old Fargate tasks.
+      - name: Wait for ECS deployment
+        run: |
+          aws ecs wait services-stable \
+            --cluster $ECS_CLUSTER \
+            --services $BACKEND_SERVICE $FRONTEND_SERVICE \
+            --region $AWS_REGION
