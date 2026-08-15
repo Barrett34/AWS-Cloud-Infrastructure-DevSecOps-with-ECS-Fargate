@@ -1,4 +1,4 @@
-# Display the frontend ECR repository UL after Terraform runs
+# Display the frontend ECR repository URL after Terraform runs
 
 output "frontend_ecr_repository_url" {
   value = aws_ecr_repository.frontend.repository_url
