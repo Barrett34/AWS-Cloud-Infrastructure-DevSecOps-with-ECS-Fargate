@@ -19,44 +19,11 @@ Both pipelines can build the Docker images, push them to Amazon ECR, and deploy 
 
 ## Architecture
 
-```text
-Developer
-    |
-    | git push
-    v
-GitHub Repository
-    |
-    +-----------------------+
-    |                       |
-    v                       v
-Jenkins                GitHub Actions
-Pipeline               GitOps Pipeline
-    |                       |
-    |                  AWS OIDC / IAM
-    |                       |
-    +-----------+-----------+
-                |
-                v
-        Build Docker Images
-                |
-                v
-           Amazon ECR
-                |
-                v
-          Amazon ECS
-           (Fargate)
-          /         \
-     Frontend      Backend
-          \         /
-           \       /
-       Application
-      Load Balancer
-                |
-                v
-              User
-```
+![AWS Architecture Jenkins](images/jenkins-diagram.png)
 
----
+## GitOps Deployment Architecture
+
+![GitOps Deployment Flow](images/gitops-diagram.png)
 
 ## Technologies Used
 
