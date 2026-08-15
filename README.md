@@ -17,7 +17,7 @@ Both pipelines can build the Docker images, push them to Amazon ECR, and deploy 
 
 ---
 
-## Architecture
+## AWS Architecture w/ Jenkins CI/CD Pipeline
 
 ![AWS Architecture Jenkins](images/jenkins-diagram.png)
 
