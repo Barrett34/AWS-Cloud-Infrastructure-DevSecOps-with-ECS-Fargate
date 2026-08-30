@@ -1,7 +1,7 @@
 # FRONTEND AUTOSCALING
 # --------------------------------------
 
-# Tell app aito scaling that the frontend ECS service
+# Tell app auto scaling that the frontend ECS service
 # can scale between 1 and 4 running tasks
 
 resource "aws_appautoscaling_target" "frontend" {
@@ -39,6 +39,7 @@ resource "aws_appautoscaling_policy" "frontend_cpu" {
 
 # Tell Application Auto Scaling that the backend ECS service
 # can scale between 1 and 4 running tasks.
+
 resource "aws_appautoscaling_target" "backend" {
   max_capacity       = 4
   min_capacity       = 1
@@ -48,6 +49,7 @@ resource "aws_appautoscaling_target" "backend" {
 }
 
 # Keep the backend service around 50% average CPU utilization.
+
 resource "aws_appautoscaling_policy" "backend_cpu" {
   name               = "techchallenge1-backend-cpu-scaling"
   policy_type        = "TargetTrackingScaling"
