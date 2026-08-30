@@ -15,6 +15,9 @@ resource "aws_ecr_repository" "frontend" {
 
 }
 
+# Creates the ECR repository that will store Docker 
+# images for the Node.js Express backend
+
 resource "aws_ecr_repository" "backend" {
 
   name = "techchallenge1-backend"

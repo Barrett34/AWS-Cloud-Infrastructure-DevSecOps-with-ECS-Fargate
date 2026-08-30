@@ -39,6 +39,7 @@ resource "aws_subnet" "public_2" {
 
 # Create an Internet Gateway so resources in the public subnets
 # can communicate with the internet.
+
 resource "aws_internet_gateway" "main" {
   vpc_id = aws_vpc.main.id
 
@@ -48,6 +49,7 @@ resource "aws_internet_gateway" "main" {
 }
 
 # Create a route table for internet-bound traffic.
+
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
 
@@ -62,12 +64,14 @@ resource "aws_route_table" "public" {
 }
 
 # Connect the first public subnet to the public route table.
+
 resource "aws_route_table_association" "public_1" {
   subnet_id      = aws_subnet.public_1.id
   route_table_id = aws_route_table.public.id
 }
 
 # Connect the second public subnet to the public route table.
+
 resource "aws_route_table_association" "public_2" {
   subnet_id      = aws_subnet.public_2.id
   route_table_id = aws_route_table.public.id
