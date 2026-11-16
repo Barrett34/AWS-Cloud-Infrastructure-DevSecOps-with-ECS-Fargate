@@ -5,6 +5,8 @@ resource "aws_ecr_repository" "frontend" {
 
   name = "techchallenge1-frontend"
 
+  force_delete = true
+
   #allows image tags to be reused during future deployments
   image_tag_mutability = "MUTABLE"
 
@@ -21,6 +23,8 @@ resource "aws_ecr_repository" "frontend" {
 resource "aws_ecr_repository" "backend" {
 
   name = "techchallenge1-backend"
+
+  force_delete = true
 
   image_tag_mutability = "MUTABLE"
 
