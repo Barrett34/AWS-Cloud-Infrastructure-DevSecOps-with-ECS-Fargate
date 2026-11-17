@@ -51,21 +51,7 @@ pipeline {
                 // and the AWS CLI before starting the deployment.
                 sh 'docker --version'
                 sh 'aws --version'
-            }
-        }
-
-
-        stage('Login to Amazon ECR') {
-            steps {
-
-                // Get a temporary ECR authentication token from AWS
-                // and use it to log Docker into our private ECR registry.
-                sh '''
-                    aws ecr get-login-password --region "$AWS_REGION" | \
-                    docker login \
-                    --username AWS \
-                    --password-stdin "$ECR_REGISTRY"
-                '''
+                sh 'trivy --version'
             }
         }
 
@@ -95,6 +81,29 @@ pipeline {
             }
         }
 
+        stage('Trivy Security Scan') {
+            steps {
+                sh '''
+                    set -e
+
+                    echo "Scanning backend Docker image..."
+                    trivy image \
+                        --scanners vuln \
+                        --severity HIGH,CRITICAL \
+                        --exit-code 1 \
+                        "$BACKEND_REPO:latest"
+
+                    echo "Scanning frontend Docker image..."
+                    trivy image \
+                        --scanners vuln \
+                        --severity HIGH,CRITICAL \
+                        --exit-code 1 \
+                        "$FRONTEND_REPO:latest"
+
+                    echo "Both Docker images passed security scanning."
+                '''
+            }
+        }
 
         stage('Tag Docker Images') {
             steps {
@@ -109,6 +118,30 @@ pipeline {
                     docker tag \
                     "$FRONTEND_REPO:latest" \
                     "$ECR_REGISTRY/$FRONTEND_REPO:latest"
+                '''
+            }
+        }
+
+        stage('Approve AWS Deployment') {
+    steps {
+        timeout(time: 30, unit: 'MINUTES') {
+            input message: 'Approve pushing Docker images to ECR and deploying to AWS ECS?',
+                  ok: 'Approve Deployment',
+                  submitter: 'admin'
+        }
+    }
+}
+
+        stage('Login to Amazon ECR') {
+            steps {
+
+                // Get a temporary ECR authentication token from AWS
+                // and use it to log Docker into our private ECR registry.
+                sh '''
+                    aws ecr get-login-password --region "$AWS_REGION" | \
+                    docker login \
+                    --username AWS \
+                    --password-stdin "$ECR_REGISTRY"
                 '''
             }
         }
