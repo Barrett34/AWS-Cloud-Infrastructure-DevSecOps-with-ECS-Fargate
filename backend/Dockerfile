@@ -1,14 +1,35 @@
-FROM node:24-alpine
-#uses a lightweight Node 16 image
+# Stage 1: Install production dependencies
+FROM node:24-alpine AS dependencies
+
 WORKDIR /app
-#creates/uses /app inside the container
-COPY package*.json ./ 
-#copies the package.json and package-lock.json files
+
+COPY package*.json ./
+
 RUN npm ci --omit=dev
-#installs the exact production dependencies
+
+
+# Stage 2: Production runtime
+FROM node:24-alpine AS production
+
+WORKDIR /app
+
+# Remove npm and other unnecessary package managers
+RUN rm -rf /usr/local/lib/node_modules/npm \
+    /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm \
+    /usr/local/bin/npx \
+    /usr/local/bin/corepack \
+    /opt/yarn-v1.22.22 \
+    /usr/local/bin/yarn \
+    /usr/local/bin/yarnpkg
+
+# Copy installed production dependencies
+COPY --from=dependencies /app/node_modules ./node_modules
+
+# Copy backend application
 COPY . .
-#copies the backend source code into the image
+
 EXPOSE 8080
-#documents that the backend listens on port 8080
-CMD ["npm", "start"]
-#starts the node express app when the container launches
+
+# Start Express directly with Node.js
+CMD ["node", "index.js"]

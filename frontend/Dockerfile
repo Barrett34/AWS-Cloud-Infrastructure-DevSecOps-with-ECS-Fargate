@@ -17,6 +17,9 @@ RUN npm run build
 # Stage 2: Serve the application with Nginx
 FROM nginx:stable-alpine AS production
 
+# Upgrade Alpine packages to include available security fixes
+RUN apk upgrade --no-cache
+
 # Copy compiled frontend into Nginx
 COPY --from=build /app/dist /usr/share/nginx/html
 
