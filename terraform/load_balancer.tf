@@ -49,7 +49,7 @@ resource "aws_lb" "main" {
 # Fargate requires target_type = "ip".
 resource "aws_lb_target_group" "frontend" {
   name        = "techchallenge1-frontend-tg"
-  port        = 3000
+  port        = 80
   protocol    = "HTTP"
   vpc_id      = aws_vpc.main.id
   target_type = "ip"

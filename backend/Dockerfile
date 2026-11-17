@@ -1,4 +1,4 @@
-FROM node:16-alpine
+FROM node:24-alpine
 #uses a lightweight Node 16 image
 WORKDIR /app
 #creates/uses /app inside the container
