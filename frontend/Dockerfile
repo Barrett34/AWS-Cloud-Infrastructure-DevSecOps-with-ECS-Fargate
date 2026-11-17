@@ -1,16 +1,27 @@
-FROM node:16-alpine
-# use node.js 16 with a lightweight alpine linux image
+# Stage 1: Build the React application
+FROM node:24-alpine AS build
+
 WORKDIR /app
-#create and set up /app as the working directory inside the container
+
+# Install dependencies using the lockfile
 COPY package*.json ./
-#copies all the configuratioins and dependencies from package.json and package-lock.json
 RUN npm ci
-#install the exact dependency versions from package-lock.json
-COPY . . 
-#copy the rest of the React frontend source code into the container
-ENV HOST=0.0.0.0
-# make sure the react development server can accept connections
-# from outside the docker container
-EXPOSE 3000
-# port we want React to run on
-CMD ["npm", "start"]
+
+# Copy application source
+COPY . .
+
+# Generate production files using Vite
+RUN npm run build
+
+
+# Stage 2: Serve the application with Nginx
+FROM nginx:stable-alpine AS production
+
+# Copy compiled frontend into Nginx
+COPY --from=build /app/dist /usr/share/nginx/html
+
+# Expose the frontend port
+EXPOSE 80
+
+# Run Nginx in the foreground
+CMD ["nginx", "-g", "daemon off;"]

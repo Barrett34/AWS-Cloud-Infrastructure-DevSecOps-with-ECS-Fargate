@@ -1,5 +1,12 @@
 node_modules
-npm-debug.log
+dist
+build
+coverage
 .git
 .gitignore
 Dockerfile
+.dockerignore
+npm-debug.log*
+.env
+.env.*
+!.env.example
