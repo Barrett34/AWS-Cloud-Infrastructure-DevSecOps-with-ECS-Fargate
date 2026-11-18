@@ -13,18 +13,22 @@ COPY . .
 # Generate production files using Vite
 RUN npm run build
 
+# Run Nginx as a non-root user for improved container security
+FROM nginxinc/nginx-unprivileged:stable-alpine AS production
 
-# Stage 2: Serve the application with Nginx
-FROM nginx:stable-alpine AS production
+# Temporarily use root to update Alpine packages
+USER root
 
-# Upgrade Alpine packages to include available security fixes
 RUN apk upgrade --no-cache
+
+# Return to the unprivileged Nginx user
+USER 101
 
 # Copy compiled frontend into Nginx
 COPY --from=build /app/dist /usr/share/nginx/html
 
 # Expose the frontend port
-EXPOSE 80
+EXPOSE 8080
 
 # Run Nginx in the foreground
 CMD ["nginx", "-g", "daemon off;"]
