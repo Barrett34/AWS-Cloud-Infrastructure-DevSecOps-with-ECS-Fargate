@@ -2,11 +2,13 @@
 # --------------------------------------------------
 
 # Allow users on the internet to reach the load balancer over HTTP.
+
 resource "aws_security_group" "alb" {
   name        = "techchallenge1-alb-sg"
   description = "Allow HTTP traffic to the application load balancer"
   vpc_id      = aws_vpc.main.id
 
+  # incoming traffic
   ingress {
     description = "Allow HTTP from the internet"
     from_port   = 80
@@ -15,6 +17,7 @@ resource "aws_security_group" "alb" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  # outbound traffic
   egress {
     from_port   = 0
     to_port     = 0
@@ -27,6 +30,7 @@ resource "aws_security_group" "alb" {
 # --------------------------------------------------
 
 # Create a public Application Load Balancer across both public subnets.
+
 resource "aws_lb" "main" {
   name               = "techchallenge1-alb"
   internal           = false
@@ -123,6 +127,7 @@ resource "aws_lb_listener" "http" {
 # --------------------------------------------------
 
 # Requests beginning with /api are forwarded to the backend.
+
 resource "aws_lb_listener_rule" "backend" {
   listener_arn = aws_lb_listener.http.arn
   priority     = 100

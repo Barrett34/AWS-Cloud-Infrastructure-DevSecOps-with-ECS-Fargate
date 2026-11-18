@@ -7,7 +7,7 @@ resource "aws_security_group" "frontend" {
 
 
   # Allow only the Application Load Balancer
-  # to reach the frontend container on port 80.
+  # to reach the frontend container on port 8080.
   ingress {
     description     = "Allow ALB to reach frontend"
     from_port       = 8080
@@ -17,6 +17,7 @@ resource "aws_security_group" "frontend" {
   }
 
   # Allow the frontend to make outbound connections:
+
   egress {
     from_port   = 0
     to_port     = 0
@@ -30,6 +31,7 @@ resource "aws_security_group" "frontend" {
 }
 
 # Security group for the backend ECS tasks.
+
 resource "aws_security_group" "backend" {
   name        = "techchallenge1-backend-sg"
   description = "Allow traffic to the backend"
@@ -37,6 +39,7 @@ resource "aws_security_group" "backend" {
 
   # Allow only the Application Load Balancer
   # to reach the backend container on port 8080.
+
   ingress {
     description     = "Allow ALB to reach backend"
     from_port       = 8080
@@ -46,6 +49,7 @@ resource "aws_security_group" "backend" {
   }
 
   # Allow the backend to make outbound connections.
+
   egress {
     from_port   = 0
     to_port     = 0
