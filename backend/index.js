@@ -7,6 +7,10 @@ console.log(CORS_ORIGIN)
 const ID = uuidv4()
 const PORT = 8080
 
+// This API only exposes unauthenticated, read-only GET endpoints.
+// No cookies, sessions, or state-changing operations are implemented.
+// CSRF protection is not applicable to the current API design.
+// nosemgrep: javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage
 const app = express()
 app.use(express.json())
 

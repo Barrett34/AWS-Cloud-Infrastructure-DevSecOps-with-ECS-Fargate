@@ -5,8 +5,8 @@ resource "aws_ecr_repository" "frontend" {
 
   name = "techchallenge1-frontend"
 
-  #allows image tags to be reused during future deployments
-  image_tag_mutability = "MUTABLE"
+  # Prevent existing Docker image tags from being overwritten
+  image_tag_mutability = "IMMUTABLE"
 
   # scan images when they are pushed to ECR
   image_scanning_configuration {
@@ -19,7 +19,8 @@ resource "aws_ecr_repository" "backend" {
 
   name = "techchallenge1-backend"
 
-  image_tag_mutability = "MUTABLE"
+  # Prevent existing Docker image tags from being overwritten
+  image_tag_mutability = "IMMUTABLE"
 
   image_scanning_configuration {
     scan_on_push = true

@@ -40,6 +40,17 @@ resource "aws_lb" "main" {
     aws_subnet.public_1.id,
     aws_subnet.public_2.id
   ]
+
+  # Store ALB access logs in our private S3 bucket.
+  access_logs {
+    bucket  = aws_s3_bucket.alb_logs.id
+    enabled = true
+  }
+
+  # Ensure S3 logging permissions exist before configuring the ALB.
+  depends_on = [
+    aws_s3_bucket_policy.alb_logs
+  ]
 }
 
 # FRONTEND TARGET GROUP
@@ -49,7 +60,7 @@ resource "aws_lb" "main" {
 # Fargate requires target_type = "ip".
 resource "aws_lb_target_group" "frontend" {
   name        = "techchallenge1-frontend-tg"
-  port        = 80
+  port        = 8080
   protocol    = "HTTP"
   vpc_id      = aws_vpc.main.id
   target_type = "ip"
@@ -85,13 +96,22 @@ resource "aws_lb_target_group" "backend" {
 
 # HTTP LISTENER
 # --------------------------------------------------
-
+# SECURITY EXCEPTION:
+# HTTP is temporarily enabled for development and testing.
+# HTTPS requires a validated ACM certificate and a domain
+# or subdomain that we can control.
+#
+# Before production deployment:
+# 1. Configure an ACM certificate.
+# 2. Add an HTTPS listener on port 443.
+# 3. Redirect HTTP traffic to HTTPS.
+# 4. Enforce TLS 1.2 or higher.
 # Listen for HTTP traffic on port 80.
 # By default, send traffic to the frontend.
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.main.arn
   port              = 80
-  protocol          = "HTTP"
+  protocol          = "HTTP" # nosemgrep: terraform.aws.security.insecure-load-balancer-tls-version.insecure-load-balancer-tls-version
 
   default_action {
     type             = "forward"
