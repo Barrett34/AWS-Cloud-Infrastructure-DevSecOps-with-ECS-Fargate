@@ -1,0 +1,33 @@
+[
+    {
+        "imageDigest": "sha256:e45b2895da26c5f0c25412339b1384ec8081118d2f82e0eb663b32c17261ae85"
+    },
+    {
+        "imageDigest": "sha256:d58d4bc12fae3c767205ecce4e584cf62138e684a032574a25667975c598c184"
+    },
+    {
+        "imageDigest": "sha256:20625a214b61ad9e22def9f6891b86841fdd57a388c497aecc49cff2266a0178"
+    },
+    {
+        "imageDigest": "sha256:8a7c70deceb6731e7186b36f33996d50423fc3f3ddfd821191b36b22a0206a4f"
+    },
+    {
+        "imageDigest": "sha256:fcb2fa43eb7efe333f75df3336fcff29bc3550d2cff664815150d5bd1bf21a81"
+    },
+    {
+        "imageDigest": "sha256:83c129b002974796f72a5612224a3a6a180dc81bfd1a0636e08af1d13749d481"
+    },
+    {
+        "imageDigest": "sha256:dc4d3be55c8087004c520002515094588ed4acaa56c16f94825284fc36bfac3f"
+    },
+    {
+        "imageDigest": "sha256:979cf7a56b79385f4c9a9265303eac32786afce843d28f7cb44592c38bc6f485"
+    },
+    {
+        "imageDigest": "sha256:7a70d3fa0c4f4a7481ce7f90e77efb29382c447258f9aba33a761e2b24e4e0f4"
+    },
+    {
+        "imageDigest": "sha256:c535b3563b96bacc907a6cd3e886319e16371f712f3d58aa011886b9bc6129b5",
+        "imageTag": "latest"
+    }
+]

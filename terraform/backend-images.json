@@ -1,0 +1,24 @@
+[
+    {
+        "imageDigest": "sha256:1b00229d690268e16150b04cc638daa7af07dc6650dd389f492db32db678714b"
+    },
+    {
+        "imageDigest": "sha256:982d9a11f99e1b5d56417af3287f4d952b3fa0090dc91b5be238370a5f29a267"
+    },
+    {
+        "imageDigest": "sha256:fc4aa47e9ca37bb28b223e96393196daa95da9b3d80dbc3410429945b6b678e9"
+    },
+    {
+        "imageDigest": "sha256:edf638e1f36e77bdc9fd301b075d4747075e321c14600f17f7d92488c82076c9"
+    },
+    {
+        "imageDigest": "sha256:47aeaee628d24d08b081f940c72223cff742a695aaa4443d5d4c9820516636a3"
+    },
+    {
+        "imageDigest": "sha256:94a0e6669b13338ec66737b473ae0d5c59699a75d2f742c209b95458e37ed62a"
+    },
+    {
+        "imageDigest": "sha256:4c0ff2e072743ded00d23e58d460e7fdaa7a6422a3b47f17a03c5411d2031d4c",
+        "imageTag": "latest"
+    }
+]

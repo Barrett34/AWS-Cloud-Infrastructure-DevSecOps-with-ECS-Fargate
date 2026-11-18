@@ -1,3 +1,4 @@
+# this file tells docker what to not include in the image
 node_modules
 npm-debug.log
 .git

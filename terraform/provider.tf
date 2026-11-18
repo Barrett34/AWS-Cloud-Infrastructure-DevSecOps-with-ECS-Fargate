@@ -1,5 +1,5 @@
-#Tells terraform which provider is required
-#The AWS provider allows Terraform to create and manage AWS resources
+# Tells terraform which provider is required/ being used
+# The AWS provider allows Terraform to create and manage AWS resources
 
 terraform {
   required_providers {
@@ -10,6 +10,7 @@ terraform {
   }
 }
 
+# Tells Terraform which AWS region we are deploying infrastructure to
 provider "aws" {
   region = var.aws_region
 }
