@@ -201,11 +201,11 @@ jobs:
 
           # Replace the backend image with the current Git commit image
           jq --arg IMAGE "$ECR_REGISTRY/$BACKEND_REPO:${IMAGE_TAG}" \
-            '(.containerDefinitions[] | select(.name == "backend") | .image) = $IMAGE
-            | del(.taskDefinitionArn, .revision, .status,
-                  .requiresAttributes, .compatibilities,
-                  .registeredAt, .registeredBy)' \
-            backend-task-definition.json > backend-task-definition-new.json
+          'del(.taskDefinitionArn, .revision, .status,
+              .requiresAttributes, .compatibilities,
+              .registeredAt, .registeredBy)
+          | (.containerDefinitions[] | select(.name == "backend") | .image) = $IMAGE' \
+          backend-task-definition.json > backend-task-definition-new.json
 
           # Register a new ECS task definition revision
           NEW_TASK_DEF_ARN=$(aws ecs register-task-definition \
@@ -250,11 +250,11 @@ jobs:
 
           # Update the frontend image using the Git commit SHA
           jq --arg IMAGE "$ECR_REGISTRY/$FRONTEND_REPO:${IMAGE_TAG}" \
-            '(.containerDefinitions[] | select(.name == "frontend") | .image) = $IMAGE
-            | del(.taskDefinitionArn, .revision, .status,
-                  .requiresAttributes, .compatibilities,
-                  .registeredAt, .registeredBy)' \
-            frontend-task-definition.json > frontend-task-definition-new.json
+          'del(.taskDefinitionArn, .revision, .status,
+              .requiresAttributes, .compatibilities,
+              .registeredAt, .registeredBy)
+          | (.containerDefinitions[] | select(.name == "frontend") | .image) = $IMAGE' \
+          frontend-task-definition.json > frontend-task-definition-new.json
 
           # Register a new ECS task definition revision
           NEW_TASK_DEF_ARN=$(aws ecs register-task-definition \
