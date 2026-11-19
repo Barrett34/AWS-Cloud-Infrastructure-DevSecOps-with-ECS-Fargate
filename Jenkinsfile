@@ -30,6 +30,10 @@ pipeline {
 
         FRONTEND_SERVICE = 'techchallenge1-frontend-service'
         BACKEND_SERVICE  = 'techchallenge1-backend-service'
+        
+        // Unique image tag for this Jenkins job and build
+        IMAGE_TAG = "${env.JOB_BASE_NAME}-${env.BUILD_NUMBER}"
+
     }
 
     stages {
@@ -51,9 +55,109 @@ pipeline {
                 // and the AWS CLI before starting the deployment.
                 sh 'docker --version'
                 sh 'aws --version'
+                sh 'trivy --version'
+                // Verify jq is installed for ECS task definition updates.
+                sh 'jq --version'
             }
         }
 
+        /*
+        * Semgrep SAST Security Scan
+        *
+        * Purpose:
+        * - Analyze frontend and backend source code.
+        * - Identify potential security vulnerabilities.
+        * - Fail the pipeline when findings violate the scan policy.
+        * - Run before Docker images are built.
+        */
+        stage('Semgrep SAST Scan') {
+            steps {
+                sh '''
+                    docker run --rm \
+                        -v "$WORKSPACE:/src" \
+                        -w /src \
+                        semgrep/semgrep:latest \
+                        semgrep scan --config auto --error .
+                '''
+            }
+        }
+
+
+        stage('Build Backend Image') {
+            steps {
+
+                // Build the backend image with a unique Jenkins build tag.
+                sh '''
+                    docker build \
+                    -t "$BACKEND_REPO:$IMAGE_TAG" \
+                    ./backend
+                '''
+            }
+        }
+
+
+        stage('Build Frontend Image') {
+            steps {
+
+                // Build the frontend image with a unique Jenkins build tag.
+                sh '''
+                    docker build \
+                    -t "$FRONTEND_REPO:$IMAGE_TAG" \
+                    ./frontend
+                '''
+            }
+        }
+
+        stage('Trivy Security Scan') {
+            steps {
+                sh '''
+                    set -e
+
+                    echo "Scanning backend Docker image..."
+                    trivy image \
+                        --scanners vuln \
+                        --severity HIGH,CRITICAL \
+                        --exit-code 1 \
+                        "$BACKEND_REPO:latest"
+
+                    echo "Scanning frontend Docker image..."
+                    trivy image \
+                        --scanners vuln \
+                        --severity HIGH,CRITICAL \
+                        --exit-code 1 \
+                        "$FRONTEND_REPO:latest"
+
+                    echo "Both Docker images passed security scanning."
+                '''
+            }
+        }
+
+        stage('Tag Docker Images') {
+            steps {
+
+                // Tag both images with the Jenkins build number
+                // before pushing them to Amazon ECR.
+                sh '''
+                    docker tag \
+                    "$BACKEND_REPO:$IMAGE_TAG" \
+                    "$ECR_REGISTRY/$BACKEND_REPO:$IMAGE_TAG"
+
+                    docker tag \
+                    "$FRONTEND_REPO:$IMAGE_TAG" \
+                    "$ECR_REGISTRY/$FRONTEND_REPO:$IMAGE_TAG"
+                '''
+            }
+        }
+
+        stage('Approve AWS Deployment') {
+            steps {
+                timeout(time: 30, unit: 'MINUTES') {
+                    input message: 'Approve pushing Docker images to ECR and deploying to AWS ECS?',
+                        ok: 'Approve Deployment',
+                        submitter: 'admin'
+                }
+            }
+        }
 
         stage('Login to Amazon ECR') {
             steps {
@@ -70,61 +174,17 @@ pipeline {
         }
 
 
-        stage('Build Backend Image') {
-            steps {
-
-                // Build a new Docker image from backend/Dockerfile.
-                sh '''
-                    docker build \
-                    -t "$BACKEND_REPO:latest" \
-                    ./backend
-                '''
-            }
-        }
-
-
-        stage('Build Frontend Image') {
-            steps {
-
-                // Build a new Docker image from frontend/Dockerfile.
-                sh '''
-                    docker build \
-                    -t "$FRONTEND_REPO:latest" \
-                    ./frontend
-                '''
-            }
-        }
-
-
-        stage('Tag Docker Images') {
-            steps {
-
-                // Add the full ECR repository address to each image.
-                // This tells Docker where each image will be pushed.
-                sh '''
-                    docker tag \
-                    "$BACKEND_REPO:latest" \
-                    "$ECR_REGISTRY/$BACKEND_REPO:latest"
-
-                    docker tag \
-                    "$FRONTEND_REPO:latest" \
-                    "$ECR_REGISTRY/$FRONTEND_REPO:latest"
-                '''
-            }
-        }
-
-
         stage('Push Images to ECR') {
             steps {
 
-                // Upload the new backend and frontend images
-                // into the ECR repositories created with Terraform.
+                // Push versioned Docker images to Amazon ECR.
+                // Each image uses its Jenkins build number.
                 sh '''
                     docker push \
-                    "$ECR_REGISTRY/$BACKEND_REPO:latest"
+                    "$ECR_REGISTRY/$BACKEND_REPO:$IMAGE_TAG"
 
                     docker push \
-                    "$ECR_REGISTRY/$FRONTEND_REPO:latest"
+                    "$ECR_REGISTRY/$FRONTEND_REPO:$IMAGE_TAG"
                 '''
             }
         }
@@ -133,16 +193,44 @@ pipeline {
         stage('Deploy Backend to ECS') {
             steps {
 
-                // Tell ECS to replace the currently running backend task.
-                // The replacement task will pull the newest :latest
-                // backend image from ECR.
+                // Retrieve the current ECS task definition.
+                // Replace the backend image with the current Jenkins build.
+                // Register a new revision and update the ECS service.
                 sh '''
+                    set -e
+
+                    TASK_DEF_ARN=$(aws ecs describe-services \
+                        --cluster "$ECS_CLUSTER" \
+                        --services "$BACKEND_SERVICE" \
+                        --region "$AWS_REGION" \
+                        --query 'services[0].taskDefinition' \
+                        --output text)
+
+                    aws ecs describe-task-definition \
+                        --task-definition "$TASK_DEF_ARN" \
+                        --region "$AWS_REGION" \
+                        --query 'taskDefinition' \
+                        --output json > backend-task-definition.json
+
+                    jq --arg IMAGE "$ECR_REGISTRY/$BACKEND_REPO:$IMAGE_TAG" \
+                        (.containerDefinitions[] | select(.name == "backend") | .image) = $IMAGE
+                        | del(.taskDefinitionArn, .revision, .status,
+                            .requiresAttributes, .compatibilities,
+                            .registeredAt, .registeredBy)' \
+                        backend-task-definition.json > backend-task-definition-new.json
+
+                    NEW_TASK_DEF_ARN=$(aws ecs register-task-definition \
+                        --cli-input-json file://backend-task-definition-new.json \
+                        --region "$AWS_REGION" \
+                        --query 'taskDefinition.taskDefinitionArn' \
+                        --output text)
+
                     aws ecs update-service \
-                    --cluster "$ECS_CLUSTER" \
-                    --service "$BACKEND_SERVICE" \
-                    --force-new-deployment \
-                    --region "$AWS_REGION" \
-                    --no-cli-pager
+                        --cluster "$ECS_CLUSTER" \
+                        --service "$BACKEND_SERVICE" \
+                        --task-definition "$NEW_TASK_DEF_ARN" \
+                        --region "$AWS_REGION" \
+                        --no-cli-pager
                 '''
             }
         }
@@ -151,19 +239,47 @@ pipeline {
         stage('Deploy Frontend to ECS') {
             steps {
 
-                // Tell ECS to replace the currently running frontend task
-                // with a task using the newest frontend image from ECR.
+                // Retrieve the current frontend ECS task definition.
+                // Update the image to match the Jenkins build number.
+                // Register a new revision and deploy it to ECS.
                 sh '''
+                    set -e
+
+                    TASK_DEF_ARN=$(aws ecs describe-services \
+                        --cluster "$ECS_CLUSTER" \
+                        --services "$FRONTEND_SERVICE" \
+                        --region "$AWS_REGION" \
+                        --query 'services[0].taskDefinition' \
+                        --output text)
+
+                    aws ecs describe-task-definition \
+                        --task-definition "$TASK_DEF_ARN" \
+                        --region "$AWS_REGION" \
+                        --query 'taskDefinition' \
+                        --output json > frontend-task-definition.json
+
+                    jq --arg IMAGE "$ECR_REGISTRY/$FRONTEND_REPO:$IMAGE_TAG" \
+                        (.containerDefinitions[] | select(.name == "frontend") | .image) = $IMAGE
+                        | del(.taskDefinitionArn, .revision, .status,
+                            .requiresAttributes, .compatibilities,
+                            .registeredAt, .registeredBy)' \
+                        frontend-task-definition.json > frontend-task-definition-new.json
+
+                    NEW_TASK_DEF_ARN=$(aws ecs register-task-definition \
+                        --cli-input-json file://frontend-task-definition-new.json \
+                        --region "$AWS_REGION" \
+                        --query 'taskDefinition.taskDefinitionArn' \
+                        --output text)
+
                     aws ecs update-service \
-                    --cluster "$ECS_CLUSTER" \
-                    --service "$FRONTEND_SERVICE" \
-                    --force-new-deployment \
-                    --region "$AWS_REGION" \
-                    --no-cli-pager
+                        --cluster "$ECS_CLUSTER" \
+                        --service "$FRONTEND_SERVICE" \
+                        --task-definition "$NEW_TASK_DEF_ARN" \
+                        --region "$AWS_REGION" \
+                        --no-cli-pager
                 '''
             }
         }
-
 
         stage('Wait for ECS Deployment') {
             steps {

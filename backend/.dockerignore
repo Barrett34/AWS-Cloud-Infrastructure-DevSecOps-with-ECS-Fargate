@@ -4,3 +4,23 @@ npm-debug.log
 .git
 .gitignore
 Dockerfile
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs and temporary files
+*.log
+coverage/
+.nyc_output/
+tmp/
+temp/
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

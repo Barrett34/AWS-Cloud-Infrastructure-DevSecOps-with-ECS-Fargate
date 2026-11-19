@@ -18,7 +18,10 @@ const ID = uuidv4()
 // The backend will be available on port 8080
 const PORT = 8080
 
-// Create the Express application
+// This API only exposes unauthenticated, read-only GET endpoints.
+// No cookies, sessions, or state-changing operations are implemented.
+// CSRF protection is not applicable to the current API design.
+// nosemgrep: javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage
 const app = express()
 app.use(express.json())
 
