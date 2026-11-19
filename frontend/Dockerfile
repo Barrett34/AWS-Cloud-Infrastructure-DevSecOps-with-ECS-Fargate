@@ -19,7 +19,10 @@ FROM nginxinc/nginx-unprivileged:stable-alpine AS production
 # Temporarily use root to update Alpine packages
 USER root
 
-RUN apk upgrade --no-cache
+RUN apk update \
+    && apk del nginx-module-geoip nginx-module-image-filter nginx-module-njs nginx-module-xslt \
+    && apk upgrade --no-cache \
+    && apk add --no-cache 'nginx>=1.30.7-r0'
 
 # Return to the unprivileged Nginx user
 USER 101
