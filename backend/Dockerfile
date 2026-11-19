@@ -31,5 +31,7 @@ COPY . .
 
 EXPOSE 8080
 
+USER node
+
 # Start Express directly with Node.js
 CMD ["node", "index.js"]

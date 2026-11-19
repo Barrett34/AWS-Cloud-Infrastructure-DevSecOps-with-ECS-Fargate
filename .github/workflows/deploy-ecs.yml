@@ -40,7 +40,7 @@ jobs:
             -v "$GITHUB_WORKSPACE:/src" \
             -w /src \
             semgrep/semgrep:latest \
-            semgrep scan --config auto --error .
+            semgrep scan --config auto --error --verbose .
       - name: Run Trivy Filesystem Scan
         run: |
           docker run --rm \
