@@ -7,3 +7,10 @@ crash.log
 
 # Terraform variable files can contain sensitive values
 *.tfvars
+
+# Frontend build output
+frontend/dist/
+
+# Python cache files
+__pycache__/
+*.pyc
