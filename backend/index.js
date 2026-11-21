@@ -1,41 +1,116 @@
-// Import Express
-// Express is the Node.js framework used to create our backend servers
 
-
-const express = require('express')
+const express = require('express');
 const { v4: uuidv4 } = require('uuid');
+const client = require('prom-client');
 
-// Import CORS_ORIGIN from our configuration file
-// CORS_ORIGIN determines which frontend origin is allowed 
-// to make requests to this backend
-const { CORS_ORIGIN } = require('./config')
-console.log(require('./config'))
-console.log(CORS_ORIGIN)
+// Import backend configuration
+const { CORS_ORIGIN } = require('./config');
 
-const ID = uuidv4()
+// Generate a unique ID when the backend starts
+const ID = uuidv4();
 
-// Define the port that the backend server will listen on
-// The backend will be available on port 8080
-const PORT = 8080
+// Backend application port
+const PORT = 8080;
 
-// This API only exposes unauthenticated, read-only GET endpoints.
-// No cookies, sessions, or state-changing operations are implemented.
-// CSRF protection is not applicable to the current API design.
-// nosemgrep: javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage
-const app = express()
-app.use(express.json())
+// Initialize Express
+const app = express();
+app.use(express.json());
+
+// ==========================================
+// PROMETHEUS METRICS CONFIGURATION
+// ==========================================
+
+// Create a registry for application metrics
+const register = new client.Registry();
+
+// Collect default Node.js metrics:
+// CPU, memory, garbage collection, event loop, etc.
+client.collectDefaultMetrics({ register });
+
+// Track HTTP request durations and status codes
+const httpRequestDuration = new client.Histogram({
+    name: 'http_request_duration_seconds',
+    help: 'Duration of HTTP requests in seconds',
+    labelNames: ['method', 'route', 'status_code'],
+    buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
+    registers: [register]
+});
+
+// Track total HTTP requests
+const httpRequestsTotal = new client.Counter({
+    name: 'http_requests_total',
+    help: 'Total number of HTTP requests',
+    labelNames: ['method', 'route', 'status_code'],
+    registers: [register]
+});
+
+// Middleware to collect HTTP metrics
+app.use((req, res, next) => {
+
+    // Exclude Prometheus scrapes from application metrics
+    if (req.path === '/metrics') {
+        return next();
+    }
+
+    const end = httpRequestDuration.startTimer();
+
+    res.on('finish', () => {
+        const labels = {
+            method: req.method,
+            route: 'app',
+            status_code: String(res.statusCode)
+        };
+
+        end(labels);
+        httpRequestsTotal.inc(labels);
+    });
+
+    next();
+});
+
+// ==========================================
+// PROMETHEUS METRICS ENDPOINT
+// ==========================================
+
+app.get('/metrics', async (req, res) => {
+    try {
+        res.set('Content-Type', register.contentType);
+        res.end(await register.metrics());
+    } catch (error) {
+        console.error('Prometheus metrics error:', error);
+        res.status(500).end('Metrics unavailable');
+    }
+});
+
+// ==========================================
+// CORS CONFIGURATION
+// ==========================================
 
 app.use((req, res, next) => {
-    res.setHeader('Access-Control-Allow-Origin', CORS_ORIGIN)
-    res.setHeader('Access-Control-Allow-Methods', 'GET')
-    res.setHeader('Access-Control-Allow-Headers', '*')
+    res.setHeader('Access-Control-Allow-Origin', CORS_ORIGIN);
+    res.setHeader('Access-Control-Allow-Methods', 'GET');
+    res.setHeader('Access-Control-Allow-Headers', '*');
     next();
-})
+});
+
+// ==========================================
+// APPLICATION API
+// ==========================================
+
+// This API exposes unauthenticated, read-only
+// GET endpoints. No sessions or state-changing
+// operations are implemented.
+
+// nosemgrep: javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage
 app.get(/.*/, (req, res) => {
-    console.log(`${new Date().toISOString()} GET`)
-    res.json({id: ID})
-})
+    console.log(`${new Date().toISOString()} GET`);
+    res.json({ id: ID });
+});
+
+// ==========================================
+// START EXPRESS SERVER
+// ==========================================
 
 app.listen(PORT, () => {
-    console.log(`Backend started on ${PORT}. ctrl+c to exit`)
-})
+    console.log(`Backend started on ${PORT}. ctrl+c to exit`);
+});
