@@ -35,6 +35,18 @@ resource "aws_ecs_task_definition" "frontend" {
       image     = "${aws_ecr_repository.frontend.repository_url}:latest"
       essential = true
 
+
+      logConfiguration = {
+        logDriver = "awslogs"
+
+        options = {
+          "awslogs-group"         = aws_cloudwatch_log_group.frontend.name
+          "awslogs-region"        = "us-east-2"
+          "awslogs-stream-prefix" = "frontend"
+        }
+      }
+
+
       portMappings = [
         {
           containerPort = 8080
@@ -80,6 +92,18 @@ resource "aws_ecs_task_definition" "backend" {
       # This container must stay running for the task to be considered healthy.
       essential = true
 
+
+      logConfiguration = {
+        logDriver = "awslogs"
+
+        options = {
+          "awslogs-group"         = aws_cloudwatch_log_group.backend.name
+          "awslogs-region"        = "us-east-2"
+          "awslogs-stream-prefix" = "backend"
+        }
+      }
+
+
       # The Express backend listens on port 8080.
       portMappings = [
         {
@@ -111,7 +135,7 @@ resource "aws_ecs_service" "frontend" {
   load_balancer {
     target_group_arn = aws_lb_target_group.frontend.arn
     container_name   = "frontend"
-    container_port   = 80
+    container_port   = 8080
   }
 
   network_configuration {

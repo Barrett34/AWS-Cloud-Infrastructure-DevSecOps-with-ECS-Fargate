@@ -17,6 +17,19 @@ resource "aws_security_group" "alb" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  # Allow HTTPS traffic from the internet.
+  dynamic "ingress" {
+    for_each = var.enable_custom_domain ? [1] : []
+
+    content {
+      description = "Allow HTTPS from the internet"
+      from_port   = 443
+      to_port     = 443
+      protocol    = "tcp"
+      cidr_blocks = ["0.0.0.0/0"]
+    }
+  }
+
   # outbound traffic
   egress {
     from_port   = 0
@@ -123,6 +136,22 @@ resource "aws_lb_listener" "http" {
   }
 }
 
+resource "aws_lb_listener" "https" {
+  count = var.enable_custom_domain ? 1 : 0
+
+  load_balancer_arn = aws_lb.main.arn
+  port              = 443
+  protocol          = "HTTPS"
+
+  ssl_policy      = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+  certificate_arn = aws_acm_certificate_validation.main[0].certificate_arn
+
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.frontend.arn
+  }
+}
+
 # BACKEND PATH ROUTING
 # --------------------------------------------------
 
@@ -130,6 +159,29 @@ resource "aws_lb_listener" "http" {
 
 resource "aws_lb_listener_rule" "backend" {
   listener_arn = aws_lb_listener.http.arn
+  priority     = 100
+
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.backend.arn
+  }
+
+  condition {
+    path_pattern {
+      values = ["/api", "/api/*"]
+    }
+  }
+}
+
+# HTTPS BACKEND PATH ROUTING
+# --------------------------------------------
+
+# Forward HTTPS /api requests to the Express backend.
+
+resource "aws_lb_listener_rule" "backend_https" {
+  count = var.enable_custom_domain ? 1 : 0
+
+  listener_arn = aws_lb_listener.https[0].arn
   priority     = 100
 
   action {
