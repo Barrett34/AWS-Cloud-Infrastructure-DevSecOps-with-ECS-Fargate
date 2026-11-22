@@ -103,12 +103,6 @@ app.use((req, res, next) => {
 // GET endpoints. No sessions or state-changing
 // operations are implemented.
 
-// nosemgrep: javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage
-app.get(/.*/, (req, res) => {
-    console.log(`${new Date().toISOString()} GET`);
-    res.json({ id: ID });
-});
-
 // Verify PostgreSQL connectivity.
 app.get("/api/db-health", async (req, res) => {
   try {
@@ -128,6 +122,14 @@ app.get("/api/db-health", async (req, res) => {
     });
   }
 });
+
+// nosemgrep: javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage
+app.get(/.*/, (req, res) => {
+    console.log(`${new Date().toISOString()} GET`);
+    res.json({ id: ID });
+});
+
+
 
 // ==========================================
 // START EXPRESS SERVER

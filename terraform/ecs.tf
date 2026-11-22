@@ -92,33 +92,45 @@ resource "aws_ecs_task_definition" "backend" {
       # This container must stay running for the task to be considered healthy.
       essential = true
 
-      # Non-sensitive PostgreSQL connection settings
-environment = [
-  {
-    name  = "DB_HOST"
-    value = aws_db_instance.main.address
-  },
-  {
-    name  = "DB_PORT"
-    value = "5432"
-  },
-  {
-    name  = "DB_NAME"
-    value = "techchallenge1"
-  },
-  {
-    name  = "DB_USER"
-    value = "postgres"
-  }
-]
+      # Prevent the container from running with elevated privileges
+      privileged = false
 
-# Securely inject the PostgreSQL password from AWS Secrets Manager
-secrets = [
-  {
-    name = "DB_PASSWORD"
-    valueFrom = "${aws_db_instance.main.master_user_secret[0].secret_arn}:password::"
-  }
-]
+      # Prevent modifications to the container's root filesystem
+      readonlyRootFilesystem = true
+
+      linuxParameters = {
+        capabilities = {
+          drop = ["ALL"]
+        }
+      }
+
+      # Non-sensitive PostgreSQL connection settings
+      environment = [
+        {
+          name  = "DB_HOST"
+          value = aws_db_instance.main.address
+        },
+        {
+          name  = "DB_PORT"
+          value = "5432"
+        },
+        {
+          name  = "DB_NAME"
+          value = "techchallenge1"
+        },
+        {
+          name  = "DB_USER"
+          value = "postgres"
+        }
+      ]
+
+      # Securely inject the PostgreSQL password from AWS Secrets Manager
+      secrets = [
+        {
+          name      = "DB_PASSWORD"
+          valueFrom = "${aws_db_instance.main.master_user_secret[0].secret_arn}:password::"
+        }
+      ]
 
       logConfiguration = {
         logDriver = "awslogs"

@@ -5,6 +5,11 @@ node_modules/
 *.tfstate.*
 crash.log
 
+# Terraform plan files
+*.tfplan
+tfplan
+tfplan.*
+
 # Terraform variable files can contain sensitive values
 *.tfvars
 
