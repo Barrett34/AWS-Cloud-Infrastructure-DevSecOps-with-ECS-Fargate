@@ -2,9 +2,11 @@
 const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const client = require('prom-client');
+const pool = require("./db")
 
 // Import backend configuration
 const { CORS_ORIGIN } = require('./config');
+
 
 // Generate a unique ID when the backend starts
 const ID = uuidv4();
@@ -105,6 +107,26 @@ app.use((req, res, next) => {
 app.get(/.*/, (req, res) => {
     console.log(`${new Date().toISOString()} GET`);
     res.json({ id: ID });
+});
+
+// Verify PostgreSQL connectivity.
+app.get("/api/db-health", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT NOW() AS server_time");
+
+    res.status(200).json({
+      status: "healthy",
+      database: "connected",
+      serverTime: result.rows[0].server_time,
+    });
+  } catch (error) {
+    console.error("Database health check failed:", error.message);
+
+    res.status(503).json({
+      status: "unhealthy",
+      database: "disconnected",
+    });
+  }
 });
 
 // ==========================================

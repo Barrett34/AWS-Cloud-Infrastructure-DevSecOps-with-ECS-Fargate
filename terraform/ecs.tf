@@ -92,6 +92,33 @@ resource "aws_ecs_task_definition" "backend" {
       # This container must stay running for the task to be considered healthy.
       essential = true
 
+      # Non-sensitive PostgreSQL connection settings
+environment = [
+  {
+    name  = "DB_HOST"
+    value = aws_db_instance.main.address
+  },
+  {
+    name  = "DB_PORT"
+    value = "5432"
+  },
+  {
+    name  = "DB_NAME"
+    value = "techchallenge1"
+  },
+  {
+    name  = "DB_USER"
+    value = "postgres"
+  }
+]
+
+# Securely inject the PostgreSQL password from AWS Secrets Manager
+secrets = [
+  {
+    name = "DB_PASSWORD"
+    valueFrom = "${aws_db_instance.main.master_user_secret[0].secret_arn}:password::"
+  }
+]
 
       logConfiguration = {
         logDriver = "awslogs"
@@ -139,19 +166,16 @@ resource "aws_ecs_service" "frontend" {
   }
 
   network_configuration {
-    # ECS can place the task in either public subnet.
     subnets = [
-      aws_subnet.public_1.id,
-      aws_subnet.public_2.id
+      aws_subnet.private_1.id,
+      aws_subnet.private_2.id
     ]
 
-    # Apply our frontend firewall rules.
     security_groups = [
       aws_security_group.frontend.id
     ]
 
-    # Give the Fargate task a public IP address
-    assign_public_ip = true
+    assign_public_ip = false
   }
 }
 
@@ -178,18 +202,15 @@ resource "aws_ecs_service" "backend" {
   }
 
   network_configuration {
-    # ECS can place the task in either public subnet.
     subnets = [
-      aws_subnet.public_1.id,
-      aws_subnet.public_2.id
+      aws_subnet.private_1.id,
+      aws_subnet.private_2.id
     ]
 
-    # Apply our backend firewall rules.
     security_groups = [
       aws_security_group.backend.id
     ]
 
-    # Give the Fargate task a public IP address.
-    assign_public_ip = true
+    assign_public_ip = false
   }
 }

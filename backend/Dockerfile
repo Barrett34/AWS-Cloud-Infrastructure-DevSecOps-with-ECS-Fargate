@@ -3,6 +3,9 @@ FROM node:24-alpine AS dependencies
 
 WORKDIR /app
 
+# Copy the AWS RDS certificate bundle
+COPY certs/ ./certs/
+
 COPY package*.json ./
 
 RUN npm ci --omit=dev
