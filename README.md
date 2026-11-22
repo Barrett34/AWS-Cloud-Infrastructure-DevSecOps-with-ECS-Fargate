@@ -1,83 +1,69 @@
 
-# Tech Challenge 1 V2 — AWS Cloud & DevSecOps Infrastructure
+# Tech Challenge 1 V2 — AWS Cloud Infrastructure & DevSecOps
+
+> **AWS · Terraform · ECS Fargate · Docker · Jenkins · GitHub Actions · PostgreSQL · DevSecOps**
 
 ## Project Overview
 
-Tech Challenge 1 V2 is an AWS Cloud and DevSecOps engineering project focused on designing, securing, automating, and managing containerized application infrastructure.
+Tech Challenge 1 V2 is a cloud infrastructure and DevSecOps engineering project built around a containerized **React frontend** and **Node.js/Express backend**, supported by an Amazon RDS PostgreSQL database.
 
-The application consists of:
+The project demonstrates AWS infrastructure design, container orchestration, CI/CD automation, secure cloud authentication, database security, application monitoring, and deployment reliability.
 
-- React frontend
-- Node.js / Express backend
-- PostgreSQL database
+Infrastructure is managed using Terraform, while two independent deployment pipelines—**Jenkins and GitHub Actions**—support the application delivery lifecycle.
 
-The infrastructure is defined using Terraform, with Amazon ECS and AWS Fargate providing container orchestration and compute.
+### Key Engineering Achievements
 
-Two CI/CD pipelines are supported:
-
-1. Jenkins
-2. GitHub Actions
-
-The project incorporates infrastructure as code, container security, identity management, automated deployment, monitoring, and deployment reliability.
-
-**Current status:** Infrastructure configuration has been validated through Terraform. The V2 infrastructure has not been applied to AWS.
+- Designed a multi-Availability Zone AWS VPC with public and private subnets, NAT Gateway, Internet Gateway, route tables, and security groups.
+- Configured frontend and backend applications using Amazon ECS and AWS Fargate.
+- Developed Jenkins and GitHub Actions pipelines for Docker image creation, security scanning, ECR publishing, and AWS ECS deployment.
+- Implemented GitHub OIDC authentication for temporary AWS credentials.
+- Integrated Semgrep and Trivy for source-code, infrastructure, and container security scanning.
+- Designed secure PostgreSQL connectivity using Amazon RDS, AWS KMS, Secrets Manager, and a dedicated least-privilege database user.
+- Configured ECS automatic deployment rollback and CPU-based service autoscaling.
+- Integrated CloudWatch logging, Prometheus metrics, Grafana dashboards, and Lambda-based health monitoring.
 
 ---
 
-## Architecture
+## Architecture Diagrams
 
-### Jenkins CI/CD Architecture
+### Jenkins CI/CD and AWS Infrastructure
 
-![Jenkins Architecture](images/jenkins-diagram.png)
+![Jenkins CI/CD Architecture](images/jenkins-eraser.png)
 
-### GitHub Actions Deployment Architecture
+### GitHub Actions DevSecOps Architecture
 
-![GitHub Actions Architecture](images/gitops-diagram.png)
+![GitHub Actions DevSecOps Architecture](images/github-actions-eraser.png)
 
-### Infrastructure Overview
+The diagrams illustrate the deployment and infrastructure architecture. Terraform configuration is the authoritative reference for specific infrastructure settings.
 
-```text
-                 Internet
-                    |
-                    v
-         Application Load Balancer
-                    |
-          +---------+---------+
-          |                   |
-          v                   v
-    Frontend Target     Backend Target
-        Group               Group
-          |                   |
-          v                   v
-     ECS Fargate         ECS Fargate
-      Frontend             Backend
-          |                   |
-          |                   v
-          |             PostgreSQL RDS
-          |             Private Subnets
-          |                   |
-          |             KMS Encryption
-          |                   
-          +-------------------+
-                    |
-              CloudWatch
+### Application Architecture
+
+```mermaid
+flowchart TB
+    User[Users / Browser] --> ALB[Application Load Balancer]
+    ALB -->|/| FE[React Frontend - ECS Fargate]
+    ALB -->|/api| BE[Express Backend - ECS Fargate]
+    BE -->|TLS / PostgreSQL| RDS[(Amazon RDS PostgreSQL)]
+    Secrets[Secrets Manager] -.-> BE
+    KMS[AWS KMS] -.-> RDS
+    FE --> CW[CloudWatch Logs]
+    BE --> CW
+    BE --> Metrics[Prometheus Metrics]
 ```
 
-The frontend and backend ECS workloads are configured to run in private subnets.
-
-The Application Load Balancer provides the public entry point and routes traffic to the appropriate ECS target groups.
+The ALB provides the public application entry point. ECS services and RDS are configured within private subnets.
 
 ---
 
 ## Technology Stack
 
 | Category | Technologies |
-|----------|--------------|
-| Cloud Platform | AWS |
+|---|---|
+| Cloud Platform | Amazon Web Services |
 | Infrastructure as Code | Terraform |
-| Containers | Docker |
+| Containerization | Docker |
 | Container Orchestration | Amazon ECS |
-| Serverless Compute | AWS Fargate |
+| Compute | AWS Fargate |
 | Container Registry | Amazon ECR |
 | CI/CD | Jenkins, GitHub Actions |
 | Authentication | AWS IAM, GitHub OIDC |
@@ -86,30 +72,25 @@ The Application Load Balancer provides the public entry point and routes traffic
 | Database | Amazon RDS PostgreSQL |
 | Secrets Management | AWS Secrets Manager |
 | Encryption | AWS KMS |
-| Static Analysis | Semgrep |
-| Container Security | Trivy |
-| Infrastructure Security | Trivy IaC Scanning |
-| Logging | Amazon CloudWatch |
-| Metrics | Prometheus |
-| Visualization | Grafana |
-| Serverless Monitoring | AWS Lambda |
-| Scheduling | Amazon EventBridge Scheduler |
-| DNS / TLS | Amazon Route 53, AWS Certificate Manager |
+| Security Scanning | Semgrep, Trivy |
+| Monitoring | CloudWatch, Prometheus, Grafana |
+| Health Monitoring | AWS Lambda, EventBridge Scheduler |
 | Frontend | React |
 | Backend | Node.js, Express |
+| Optional DNS / TLS | Route 53, AWS Certificate Manager |
 
 ---
 
 ## AWS Networking Architecture
 
-Terraform defines a VPC using the following CIDR block:
+Terraform defines a VPC within the `us-east-2` AWS region.
 
-`10.0.0.0/16`
+**VPC CIDR:** `10.0.0.0/16`
 
-The infrastructure includes two public and two private subnets distributed across two Availability Zones.
+### Subnet Configuration
 
 | Subnet | CIDR | Availability Zone |
-|--------|------|-------------------|
+|---|---|---|
 | Public Subnet 1 | 10.0.1.0/24 | us-east-2a |
 | Public Subnet 2 | 10.0.2.0/24 | us-east-2b |
 | Private Subnet 1 | 10.0.3.0/24 | us-east-2a |
@@ -117,165 +98,104 @@ The infrastructure includes two public and two private subnets distributed acros
 
 ### Public Subnets
 
-The public subnets provide connectivity for:
+Public subnets support:
 
 - Application Load Balancer
 - NAT Gateway
-
-The Internet Gateway provides internet connectivity for public resources.
+- Internet Gateway routing
 
 ### Private Subnets
 
-The private subnets host:
+Private subnets support:
 
-- ECS frontend tasks
-- ECS backend tasks
-- PostgreSQL RDS database
+- ECS frontend services
+- ECS backend services
+- Amazon RDS PostgreSQL
 
-The ECS tasks are configured without public IP addresses.
+ECS tasks are configured without public IP addresses.
 
-A NAT Gateway provides outbound internet access for private workloads.
+A NAT Gateway provides outbound connectivity for resources in private subnets.
 
 ### Security Groups
 
-Security groups restrict access between application components.
+Network access is restricted through security groups:
 
-- Public HTTP traffic reaches the ALB on port 80.
-- ECS application traffic is routed through the ALB.
-- PostgreSQL accepts port 5432 connections from the backend ECS security group.
-- The RDS instance is not publicly accessible.
+- HTTP traffic reaches the Application Load Balancer.
+- ECS application services receive traffic through the ALB.
+- PostgreSQL port 5432 is restricted to the backend ECS security group.
+- RDS is configured without public access.
 
 ---
 
-## Amazon ECS and AWS Fargate
+## Containerized Application Deployment
 
-The application uses Amazon ECS with the Fargate launch type.
+The project contains two independently containerized services.
 
-Two ECS services are defined:
+### React Frontend
 
-- `techchallenge1-frontend-service`
-- `techchallenge1-backend-service`
+The React frontend is packaged into a Docker image and deployed through Amazon ECS Fargate.
 
-Each task definition specifies:
+### Node.js / Express Backend
+
+The backend provides application API endpoints, database health checks, and Prometheus metrics.
+
+The backend uses TLS-encrypted connections to PostgreSQL.
+
+### Container Configuration
+
+Each ECS task definition uses:
 
 - 512 CPU units
 - 1024 MiB memory
+- AWS Fargate
 - Private networking
 - CloudWatch logging
-- Container images stored in Amazon ECR
+- Port 8080
 
-### ECS Deployment Reliability
+### Amazon ECR
 
-Both ECS services are configured with deployment circuit breakers.
-
-This configuration allows ECS to detect failed rolling deployments and automatically roll back when a previous completed deployment is available.
-
-### ECS Auto Scaling
-
-Terraform configures ECS Service Auto Scaling using average CPU utilization.
-
-Configured target utilization:
-
-`50%`
-
-The current autoscaling configuration defines a range of 1–4 tasks per service.
-
-The infrastructure must be reviewed for consistency with the initial ECS `desired_count = 0` bootstrap configuration before deployment.
-
----
-
-## Amazon ECR
-
-Two private Amazon ECR repositories are used:
+Container images are published to separate ECR repositories:
 
 ```text
 techchallenge1-frontend
 techchallenge1-backend
 ```
 
-The CI/CD pipelines build and tag Docker images before publishing approved versions to ECR.
-
-Unique image tags are used to identify deployment revisions.
-
-ECR image immutability protects existing tagged images from being overwritten.
+Versioned image tags allow deployment pipelines to identify individual releases.
 
 ---
 
-## PostgreSQL Database Security
+## Amazon ECS Deployment Reliability
 
-Amazon RDS PostgreSQL provides the application's relational database.
+### Rolling Deployments
 
-Configuration includes:
+Jenkins and GitHub Actions register updated ECS task definition revisions containing the approved Docker image tags.
 
-- PostgreSQL database engine
-- Private subnet placement
-- No public database access
-- Customer-managed KMS encryption
-- AWS-managed master password
-- Seven-day backup retention
-- TLS-encrypted database connections
+ECS services are updated to use those task definitions.
 
-### Least-Privilege Database Access
+### Automatic Deployment Rollback
 
-The application is designed to use a dedicated PostgreSQL account:
+Both ECS services have deployment circuit breakers configured with rollback enabled.
 
-`techchallenge1_app`
+If an ECS rolling deployment fails, ECS can restore a previous successfully completed deployment when one exists.
 
-This account is separate from the RDS master account.
+### ECS Service Auto Scaling
 
-The application's database permissions are defined in:
+Both frontend and backend services have CPU-based autoscaling policies.
 
-```text
-database/setup_app_user.sql
-```
+Configuration:
 
-The application account is granted the database and schema permissions required for its workload without PostgreSQL administrator privileges.
+| Setting | Value |
+|---|---|
+| Minimum capacity | 0 tasks |
+| Maximum capacity | 4 tasks |
+| Target CPU utilization | 50% |
+| Scale-out cooldown | 60 seconds |
+| Scale-in cooldown | 60 seconds |
 
-### Secrets Manager Integration
+The initial infrastructure configuration uses zero ECS tasks.
 
-The application's database password is stored separately in AWS Secrets Manager.
-
-Terraform defines the application secret in:
-
-```text
-terraform/app_secret.tf
-```
-
-The ECS task execution role is granted access to retrieve the application secret.
-
-The backend receives database credentials through ECS secret injection rather than hard-coded application credentials.
-
-**Deployment prerequisite:** The PostgreSQL application role and corresponding secret value must be initialized before starting the backend ECS service.
-
----
-
-## Application Load Balancer
-
-The Application Load Balancer provides the public application entry point.
-
-It uses separate target groups for frontend and backend services.
-
-Routing configuration:
-
-| Request Path | Destination |
-|--------------|-------------|
-| `/` | Frontend ECS service |
-| `/api` | Backend ECS service |
-| `/api/*` | Backend ECS service |
-
-The ALB also performs HTTP health checks.
-
-Access logs are configured for storage in Amazon S3.
-
-### HTTPS Configuration
-
-Route 53 and AWS Certificate Manager support an optional custom domain and TLS certificate.
-
-Custom domain support is disabled by default.
-
-The default development configuration uses HTTP on port 80.
-
-A production deployment should enable HTTPS and redirect HTTP requests to HTTPS.
+CI/CD deployment commands explicitly increase the desired task count to one. CPU-based scaling can then adjust capacity based on available utilization metrics.
 
 ---
 
@@ -283,124 +203,190 @@ A production deployment should enable HTTPS and redirect HTTP requests to HTTPS.
 
 The Jenkins pipeline is defined in:
 
-```text
-Jenkinsfile
+`Jenkinsfile`
+
+### Deployment Workflow
+
+```mermaid
+flowchart TD
+    A[GitHub Repository] --> B[Jenkins Checkout]
+    B --> C[Semgrep Security Scan]
+    C --> D[Terraform Security Scan]
+    D --> E[Build Docker Images]
+    E --> F[Trivy Image Scanning]
+    F --> G{Manual Deployment Approval}
+    G -->|Approved| H[Push Images to Amazon ECR]
+    H --> I[Register ECS Task Definitions]
+    I --> J[Update ECS Services]
+    J --> K[Wait for ECS Stability]
 ```
 
-The pipeline includes:
+### Pipeline Capabilities
 
-1. GitHub source checkout
-2. Required tool verification
-3. Semgrep source-code security scanning
-4. Trivy Terraform security scanning
-5. Backend Docker image build
-6. Frontend Docker image build
-7. Trivy container image scanning
-8. Docker image tagging
-9. Manual deployment approval
-10. Amazon ECR authentication
-11. Image publication to ECR
-12. ECS backend deployment
-13. ECS frontend deployment
-14. ECS service stability verification
+The Jenkins pipeline:
 
-### Deployment Approval
+1. Retrieves application source code.
+2. Verifies required tools.
+3. Performs Semgrep static analysis.
+4. Scans Terraform configurations with Trivy.
+5. Builds frontend and backend Docker images.
+6. Scans images for HIGH and CRITICAL vulnerabilities.
+7. Tags approved images.
+8. Requires manual deployment approval.
+9. Authenticates to Amazon ECR.
+10. Publishes Docker images.
+11. Registers updated ECS task definitions.
+12. Updates both ECS services.
+13. Waits for ECS service stability.
 
-A manual Jenkins approval stage prevents AWS deployment from proceeding automatically.
-
-The pipeline must receive approval before pushing images and updating ECS services.
+This provides a controlled release process with security scanning and manual authorization before AWS deployment.
 
 ---
 
 ## GitHub Actions CI/CD Pipeline
 
-The GitHub Actions workflow is located at:
+The GitHub Actions workflow is stored in:
 
-```text
-.github/workflows/deploy-ecs.yml
-```
+`.github/workflows/deploy-ecs.yml`
 
 The workflow is manually triggered using `workflow_dispatch`.
 
-The `deploy` input defaults to `false`.
+The deployment input defaults to `false`.
 
-### Security Job
+### Security Scanning Job
 
 The security job performs:
 
-- Semgrep static application security scanning
+- Semgrep SAST scanning
 - Trivy filesystem vulnerability scanning
 - Trivy Terraform misconfiguration scanning
 
-### Image Security Job
+Terraform misconfiguration findings are initially report-only.
+
+### Docker Image Security Job
 
 The image security job:
 
-- Builds both Docker images
-- Scans both images using Trivy
-- Exports the scanned images
-- Generates a SHA-256 checksum
-- Uploads the images as workflow artifacts
+- Builds frontend and backend Docker images.
+- Performs Trivy image vulnerability scanning.
+- Exports the scanned images.
+- Generates an SHA-256 checksum.
+- Uploads the scanned images as workflow artifacts.
 
-### Deployment Job
+### AWS Deployment Job
 
-The deployment job runs only when explicitly authorized.
+The deployment job runs when explicitly authorized.
 
 It:
 
-1. Downloads the scanned images.
+1. Downloads scanned Docker images.
 2. Verifies image archive integrity.
-3. Loads the approved images.
-4. Authenticates to AWS using OIDC.
-5. Publishes images to Amazon ECR.
-6. Registers new ECS task definition revisions.
-7. Updates the ECS services.
-8. Waits for ECS deployment stability.
+3. Loads the approved container images.
+4. Authenticates with AWS using GitHub OIDC.
+5. Tags and pushes images to Amazon ECR.
+6. Registers updated ECS task definitions.
+7. Updates frontend and backend ECS services.
+8. Waits for deployment stability.
 
-The production environment provides additional deployment restrictions.
+The workflow uses a protected GitHub production environment.
+
+### GitHub Actions Deployment Flow
+
+```mermaid
+flowchart TD
+    A[GitHub Actions] --> B[Security Scanning]
+    B --> C[Build Docker Images]
+    C --> D[Trivy Image Scanning]
+    D --> E[Save Scanned Images]
+    E --> F{Deployment Authorized?}
+    F -->|Yes| G[OIDC Authentication]
+    G --> H[Amazon ECR]
+    H --> I[Amazon ECS]
+    I --> J[AWS Fargate]
+    J --> K[Application Load Balancer]
+```
 
 ---
 
-## AWS Authentication with GitHub OIDC
+## AWS IAM and OIDC Security
 
-GitHub Actions uses OpenID Connect to authenticate with AWS.
+GitHub Actions authenticates with AWS using OpenID Connect.
 
-This allows the deployment workflow to obtain temporary AWS credentials instead of storing long-lived AWS access keys as repository secrets.
+OIDC allows workflows to request temporary credentials rather than storing permanent AWS access keys.
 
-The IAM trust configuration is restricted to the authorized GitHub repository and production environment.
+The AWS IAM trust relationship is restricted to the authorized GitHub repository and production deployment environment.
 
-AWS permissions are scoped to the resources required for deployment.
+IAM policies limit the permissions granted to deployment workflows and ECS tasks.
+
+---
+
+## PostgreSQL Database and Security
+
+Amazon RDS PostgreSQL provides the backend's relational database infrastructure.
+
+### Database Configuration
+
+- PostgreSQL engine
+- Private subnet deployment
+- No public access
+- 20 GB initial allocated storage
+- Customer-managed AWS KMS encryption
+- Seven-day backup retention
+- TLS database connectivity
+
+### Least-Privilege Application Account
+
+The backend is configured to connect using:
+
+`techchallenge1_app`
+
+This dedicated database user is separate from the RDS master account.
+
+Application permissions are defined in:
+
+`database/setup_app_user.sql`
+
+The role is designed without PostgreSQL administrator privileges.
+
+### AWS Secrets Manager
+
+The application's database password is managed through a dedicated AWS Secrets Manager secret.
+
+Terraform defines the secret in:
+
+`terraform/app_secret.tf`
+
+The ECS task execution role is restricted to retrieving the application credential.
+
+ECS injects the password into the backend container during task startup.
+
+The PostgreSQL application role and matching password secret must be initialized as part of database provisioning.
 
 ---
 
 ## DevSecOps Security Controls
 
-Security is incorporated into infrastructure and deployment configuration.
-
-| Security Control | Implementation |
-|------------------|----------------|
-| Source-code scanning | Semgrep |
-| Image vulnerability scanning | Trivy |
-| Terraform scanning | Trivy |
-| Image tag immutability | Amazon ECR |
-| Temporary CI credentials | GitHub OIDC |
-| Application secrets | AWS Secrets Manager |
-| Database encryption | AWS KMS |
-| Database access restrictions | Security groups |
-| Database authorization | Dedicated PostgreSQL role |
-| ECS container hardening | Read-only root filesystem, dropped capabilities |
-| Controlled deployment | Manual approval |
-| Failed deployment recovery | ECS deployment circuit breaker |
-
-Terraform misconfiguration scanning initially operates in report-only mode so findings can be reviewed before introducing additional deployment-blocking policies.
+| Control | Implementation |
+|---|---|
+| Static Application Security | Semgrep |
+| Container Vulnerability Scanning | Trivy |
+| Infrastructure Security Scanning | Trivy Terraform scanning |
+| AWS Authentication | GitHub OIDC |
+| Secrets Management | AWS Secrets Manager |
+| Database Encryption | AWS KMS |
+| Network Isolation | Private subnets and security groups |
+| Container Hardening | Read-only root filesystem and reduced capabilities |
+| Deployment Authorization | Jenkins approval and GitHub production controls |
+| Deployment Rollback | ECS circuit breaker |
+| Image Integrity | Unique image tags and SHA-256 archive verification |
 
 ---
 
-## Observability and Monitoring
+## Monitoring and Observability
 
 ### Amazon CloudWatch
 
-CloudWatch log groups collect application logs from both ECS services.
+Both ECS services use CloudWatch log groups.
 
 The configured log retention period is seven days.
 
@@ -408,161 +394,154 @@ The configured log retention period is seven days.
 
 The Express backend exposes application metrics at:
 
-```text
-/metrics
-```
+`/metrics`
 
 Metrics include:
 
 - HTTP request counts
 - HTTP request durations
-- Application response status codes
-- Default Node.js process metrics
-
-Prometheus can scrape this endpoint for metrics collection.
+- Response status codes
+- Node.js process metrics
 
 ### Grafana
 
-Grafana is used with the local Prometheus monitoring setup to visualize application metrics.
+Grafana dashboards visualize application metrics collected by the local Prometheus monitoring setup.
 
-The local monitoring configuration is separate from the AWS infrastructure.
+Monitoring configuration files are located in:
 
-### AWS Lambda
+`monitoring/`
 
-Terraform configures a Python Lambda function to check the backend endpoint through the ALB.
+### AWS Lambda and EventBridge
 
-### EventBridge Scheduler
+Terraform defines a Python Lambda function for backend health monitoring.
 
-EventBridge Scheduler is configured to invoke the Lambda function every five minutes.
+EventBridge Scheduler is configured with a five-minute interval.
 
-The schedule is disabled by default and must be explicitly enabled when the application is deployed and ready.
+The schedule is disabled by default until the application endpoint is ready.
 
 ---
 
-## Infrastructure as Code
+## Application Load Balancer
 
-Terraform configuration is located in:
+The ALB routes requests to separate frontend and backend target groups.
+
+| Request Path | Destination |
+|---|---|
+| `/` | Frontend ECS service |
+| `/api` | Backend ECS service |
+| `/api/*` | Backend ECS service |
+
+Health checks monitor the availability of ECS targets.
+
+Application Load Balancer access logging is configured using Amazon S3.
+
+### HTTPS and Custom Domain
+
+Terraform includes optional Route 53 and AWS Certificate Manager resources.
+
+Custom-domain support is disabled by default.
+
+The initial ALB configuration uses HTTP on port 80. HTTPS and HTTP-to-HTTPS redirection should be enabled before exposing sensitive production traffic.
+
+---
+
+## Repository Structure
 
 ```text
-terraform/
+.
+├── .github/
+│   └── workflows/
+│       └── deploy-ecs.yml
+├── backend/
+│   ├── Dockerfile
+│   ├── index.js
+│   ├── db.js
+│   └── certs/
+├── frontend/
+│   └── Dockerfile
+├── database/
+│   └── setup_app_user.sql
+├── images/
+│   ├── jenkins-eraser.png
+│   └── github-actions-eraser.png
+├── lambda/
+│   └── health_check/
+├── monitoring/
+│   ├── prometheus.yml
+│   └── grafana-dashboard.json
+├── terraform/
+│   ├── network.tf
+│   ├── ecs.tf
+│   ├── autoscaling.tf
+│   ├── rds.tf
+│   ├── app_secret.tf
+│   ├── iam.tf
+│   └── ...
+├── Jenkinsfile
+└── README.md
 ```
 
-Terraform manages resources such as:
+---
 
-- VPC and networking
-- Internet Gateway and NAT Gateway
-- Security groups
-- Application Load Balancer
-- ECS services and task definitions
-- ECS Auto Scaling
-- ECR repositories
-- IAM roles and policies
-- PostgreSQL RDS
-- KMS encryption
-- Secrets Manager
-- CloudWatch
-- Lambda
-- EventBridge Scheduler
-- Optional Route 53 and ACM configuration
+## Infrastructure Management
 
-### Terraform Validation
+Terraform configuration is maintained in:
 
-The infrastructure was checked using:
+`terraform/`
+
+### Infrastructure Review Commands
 
 ```bash
-terraform fmt
+cd terraform
+terraform init
+terraform fmt -check
 terraform validate
 terraform plan
 ```
 
-Latest reported plan summary:
+Terraform manages the AWS infrastructure, including networking, ECS, ECR, RDS, IAM, encryption, logging, and monitoring resources.
 
-```text
-Plan: 54 to add, 1 to change, 0 to destroy.
-```
+Infrastructure provisioning is performed separately through an approved Terraform deployment.
 
-This plan includes the dedicated application password secret.
+### Deployment Verification
 
-Terraform validation confirms configuration syntax and provider-level validation, while `terraform plan` previews infrastructure changes.
+The end-to-end deployment workflow includes:
 
-These commands do not demonstrate successful live deployment.
+1. Provisioning AWS infrastructure.
+2. Initializing the PostgreSQL application account and credentials.
+3. Publishing approved Docker images to ECR.
+4. Updating ECS Fargate services.
+5. Verifying ALB target health and application endpoints.
+6. Confirming database connectivity.
+7. Reviewing CloudWatch logs and application metrics.
+8. Checking deployment stability and rollback behavior.
 
----
-
-## Deployment Preparation
-
-The infrastructure is currently maintained in validation-only mode.
-
-Before deploying to AWS, the following prerequisites must be addressed:
-
-1. Review Terraform plan details and expected AWS costs.
-2. Resolve the ECS autoscaling minimum-capacity and bootstrap-count interaction.
-3. Provision approved infrastructure.
-4. Initialize the dedicated PostgreSQL application role.
-5. Populate its matching Secrets Manager password.
-6. Confirm ECS task startup permissions and database connectivity.
-7. Publish container images through an approved CI/CD deployment.
-8. Verify ALB routing and ECS health checks.
-9. Verify CloudWatch logging and application metrics.
-10. Enable optional monitoring schedules and HTTPS only when ready.
-
-No AWS deployment should be initiated without explicit approval.
+The V2 Terraform infrastructure has been validated and planned. Live deployment verification is a separate operational milestone.
 
 ---
 
-## Project Status
+## Engineering Skills Demonstrated
 
-| Component | Status |
-|-----------|--------|
-| Docker application configuration | Prepared |
-| Terraform infrastructure | Validated and planned |
-| ECS / Fargate resources | Defined in Terraform |
-| Jenkins pipeline | Configured |
-| GitHub Actions pipeline | Configured |
-| Semgrep scanning | Integrated |
-| Trivy container scanning | Integrated |
-| Terraform security scanning | Configured |
-| ECS deployment rollback | Configured |
-| RDS least-privilege role | SQL prepared |
-| Application Secrets Manager secret | Terraform configured |
-| CloudWatch | Configured |
-| Prometheus / Grafana | Local monitoring setup |
-| Lambda health check | Terraform configured |
-| EventBridge schedule | Configured, disabled |
-| Route 53 / ACM | Optional, disabled |
-| V2 AWS deployment | Not yet performed |
+This project demonstrates practical experience designing and configuring:
 
----
+- AWS cloud infrastructure
+- Infrastructure as Code with Terraform
+- VPC networking and private subnet architecture
+- Docker containerization
+- Amazon ECS and AWS Fargate
+- Amazon ECR image management
+- Jenkins and GitHub Actions CI/CD
+- GitHub OIDC and IAM security
+- DevSecOps scanning using Semgrep and Trivy
+- RDS PostgreSQL security and encryption
+- Secrets Manager integration
+- ECS autoscaling and deployment rollback
+- CloudWatch, Prometheus, and Grafana observability
 
-## Engineering Experience Demonstrated
-
-This project demonstrates hands-on experience with:
-
-- Designing AWS networking and application infrastructure
-- Building reusable infrastructure with Terraform
-- Containerizing frontend and backend applications
-- Configuring ECS Fargate task definitions and services
-- Managing container images in Amazon ECR
-- Implementing Jenkins and GitHub Actions CI/CD
-- Securing CI/CD authentication with GitHub OIDC
-- Integrating SAST and container security scanning
-- Implementing Terraform misconfiguration scanning
-- Designing private PostgreSQL database access
-- Using Secrets Manager and KMS for credential and data protection
-- Configuring ECS service scaling and rollback
-- Integrating application logging and monitoring
-
-The goal is to demonstrate practical AWS Cloud, infrastructure automation, deployment engineering, and DevSecOps knowledge.
+The project emphasizes secure infrastructure design, repeatable deployment workflows, container orchestration, and cloud engineering practices.
 
 ---
 
 ## Repository
 
-GitHub:
 https://github.com/Barrett34/devops-tech-challenge1
-
-## Current Project Milestone
-
-Tech Challenge 1 V2 has reached the infrastructure configuration and security-hardening milestone.
-
-The next major milestone is controlled AWS provisioning and end-to-end deployment verification, subject to explicit approval.
