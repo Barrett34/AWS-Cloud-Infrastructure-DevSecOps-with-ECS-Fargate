@@ -118,14 +118,14 @@ pipeline {
                         --scanners vuln \
                         --severity HIGH,CRITICAL \
                         --exit-code 1 \
-                        "$BACKEND_REPO:latest"
+                        "$BACKEND_REPO:$IMAGE_TAG"
 
                     echo "Scanning frontend Docker image..."
                     trivy image \
                         --scanners vuln \
                         --severity HIGH,CRITICAL \
                         --exit-code 1 \
-                        "$FRONTEND_REPO:latest"
+                        "$FRONTEND_REPO:$IMAGE_TAG"
 
                     echo "Both Docker images passed security scanning."
                 '''
@@ -213,7 +213,7 @@ pipeline {
                         --output json > backend-task-definition.json
 
                     jq --arg IMAGE "$ECR_REGISTRY/$BACKEND_REPO:$IMAGE_TAG" \
-                        (.containerDefinitions[] | select(.name == "backend") | .image) = $IMAGE
+                        '(.containerDefinitions[] | select(.name == "backend") | .image) = $IMAGE
                         | del(.taskDefinitionArn, .revision, .status,
                             .requiresAttributes, .compatibilities,
                             .registeredAt, .registeredBy)' \
@@ -230,7 +230,8 @@ pipeline {
                         --service "$BACKEND_SERVICE" \
                         --task-definition "$NEW_TASK_DEF_ARN" \
                         --region "$AWS_REGION" \
-                        --no-cli-pager
+                        --no-cli-pager \
+                        --desired-count 1 
                 '''
             }
         }
@@ -258,8 +259,8 @@ pipeline {
                         --query 'taskDefinition' \
                         --output json > frontend-task-definition.json
 
-                    jq --arg IMAGE "$ECR_REGISTRY/$FRONTEND_REPO:$IMAGE_TAG" \
-                        (.containerDefinitions[] | select(.name == "frontend") | .image) = $IMAGE
+                   jq --arg IMAGE "$ECR_REGISTRY/$FRONTEND_REPO:$IMAGE_TAG" \
+                        '(.containerDefinitions[] | select(.name == "frontend") | .image) = $IMAGE
                         | del(.taskDefinitionArn, .revision, .status,
                             .requiresAttributes, .compatibilities,
                             .registeredAt, .registeredBy)' \
@@ -276,7 +277,8 @@ pipeline {
                         --service "$FRONTEND_SERVICE" \
                         --task-definition "$NEW_TASK_DEF_ARN" \
                         --region "$AWS_REGION" \
-                        --no-cli-pager
+                        --no-cli-pager \
+                        -- desired-count 1
                 '''
             }
         }

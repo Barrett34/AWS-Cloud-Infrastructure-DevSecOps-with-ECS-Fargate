@@ -32,7 +32,7 @@ resource "aws_ecs_task_definition" "frontend" {
   container_definitions = jsonencode([
     {
       name      = "frontend"
-      image     = "${aws_ecr_repository.frontend.repository_url}:latest"
+      image     = "${aws_ecr_repository.frontend.repository_url}:bootstrap"
       essential = true
 
 
@@ -87,13 +87,12 @@ resource "aws_ecs_task_definition" "backend" {
       name = "backend"
 
       # Use the backend Docker image stored in ECR.
-      image = "${aws_ecr_repository.backend.repository_url}:latest"
+      image = "${aws_ecr_repository.backend.repository_url}:bootstrap"
 
       # This container must stay running for the task to be considered healthy.
       essential = true
 
-      # Prevent the container from running with elevated privileges
-      privileged = false
+
 
       # Prevent modifications to the container's root filesystem
       readonlyRootFilesystem = true
@@ -165,10 +164,17 @@ resource "aws_ecs_service" "frontend" {
   task_definition = aws_ecs_task_definition.frontend.arn
 
   # Start with one frontend task running
-  desired_count = 1
+  desired_count = 0
 
   # Run the container using serverless Fargate compute 
   launch_type = "FARGATE"
+
+  lifecycle {
+    ignore_changes = [
+      desired_count,
+      task_definition
+    ]
+  }
 
   # Connect the frontend ECS service to the frontend ALB target group.
   load_balancer {
@@ -201,10 +207,17 @@ resource "aws_ecs_service" "backend" {
   task_definition = aws_ecs_task_definition.backend.arn
 
   # Start with one backend task running.
-  desired_count = 1
+  desired_count = 0
 
   # Run the container using serverless Fargate compute.
   launch_type = "FARGATE"
+
+  lifecycle {
+    ignore_changes = [
+      desired_count,
+      task_definition
+    ]
+  }
 
   # Connect the backend ECS service to the backend ALB target group.
   load_balancer {

@@ -219,6 +219,7 @@ jobs:
             --cluster "$ECS_CLUSTER" \
             --service "$BACKEND_SERVICE" \
             --task-definition "$NEW_TASK_DEF_ARN" \
+            --desired-count 1 \
             --region "$AWS_REGION"
 
       - name: Deploy frontend to ECS
@@ -268,6 +269,7 @@ jobs:
             --cluster "$ECS_CLUSTER" \
             --service "$FRONTEND_SERVICE" \
             --task-definition "$NEW_TASK_DEF_ARN" \
+            --desired-count 1 \
             --region "$AWS_REGION"
 
       # Wait until ECS finishes replacing the old Fargate tasks.
