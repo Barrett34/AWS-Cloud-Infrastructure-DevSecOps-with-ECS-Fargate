@@ -1,51 +1,36 @@
-# Creates an ecs cluster to manage our frontend and backend containers
+
+# ============================================================
+# TECH CHALLENGE 1 V2
+# AMAZON ECS FARGATE INFRASTRUCTURE
+# ============================================================
+
+# ============================================================
+# ECS CLUSTER
+# ============================================================
 
 resource "aws_ecs_cluster" "main" {
   name = "techchallenge1-cluster"
 }
 
-# Define how ECS Fargate should run the React frontend container.
+# ============================================================
+# FRONTEND TASK DEFINITION
+# ============================================================
 
 resource "aws_ecs_task_definition" "frontend" {
-
-  #name used to group revisions of this task defintion
-  family = "techchallenge1-frontend"
-
-  # Fargate requires awsvpc networking
-  network_mode = "awsvpc"
-
-  # Tell ECS this task is designed to run on Fargate
+  family                   = "techchallenge1-frontend"
+  network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
 
-  # Challenge requirement:
-  # 512 CPU Units
-  cpu = "512"
-
-  #Challenge requirement:
-  # 1024 MiB = 1 GB of memory
+  cpu    = "512"
   memory = "1024"
 
-  # Allow ECS Fargate to pull the private image from ECR
   execution_role_arn = aws_iam_role.ecs_task_execution_role.arn
 
-  # Describe the actual Docker contiainer an ECS should run.
   container_definitions = jsonencode([
     {
       name      = "frontend"
       image     = "${aws_ecr_repository.frontend.repository_url}:bootstrap"
       essential = true
-
-
-      logConfiguration = {
-        logDriver = "awslogs"
-
-        options = {
-          "awslogs-group"         = aws_cloudwatch_log_group.frontend.name
-          "awslogs-region"        = "us-east-2"
-          "awslogs-stream-prefix" = "frontend"
-        }
-      }
-
 
       portMappings = [
         {
@@ -54,47 +39,44 @@ resource "aws_ecs_task_definition" "frontend" {
           protocol      = "tcp"
         }
       ]
+
+      logConfiguration = {
+        logDriver = "awslogs"
+
+        options = {
+          "awslogs-group"         = aws_cloudwatch_log_group.frontend.name
+          "awslogs-region"        = var.aws_region
+          "awslogs-stream-prefix" = "frontend"
+        }
+      }
     }
   ])
 }
 
-# Define how ECS Fargate should run the Express backend container.
+# ============================================================
+# BACKEND TASK DEFINITION
+# ============================================================
+
 resource "aws_ecs_task_definition" "backend" {
-
-  # Name used to group revisions of this task definition.
-  family = "techchallenge1-backend"
-
-  # Fargate requires awsvpc networking.
-  network_mode = "awsvpc"
-
-  # Tell ECS this task is designed to run on Fargate.
+  family                   = "techchallenge1-backend"
+  network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
 
-  # Challenge requirement:
-  # 512 CPU units = 0.5 vCPU.
-  cpu = "512"
-
-  # Challenge requirement:
-  # 1024 MiB = 1 GB of memory.
+  cpu    = "512"
   memory = "1024"
 
-  # Allow ECS/Fargate to pull the private image from ECR.
   execution_role_arn = aws_iam_role.ecs_task_execution_role.arn
 
-  # Describe the backend Docker container ECS should run.
   container_definitions = jsonencode([
     {
-      name = "backend"
-
-      # Use the backend Docker image stored in ECR.
-      image = "${aws_ecr_repository.backend.repository_url}:bootstrap"
-
-      # This container must stay running for the task to be considered healthy.
+      name      = "backend"
+      image     = "${aws_ecr_repository.backend.repository_url}:bootstrap"
       essential = true
 
+      # ======================================================
+      # CONTAINER HARDENING
+      # ======================================================
 
-
-      # Prevent modifications to the container's root filesystem
       readonlyRootFilesystem = true
 
       linuxParameters = {
@@ -103,7 +85,14 @@ resource "aws_ecs_task_definition" "backend" {
         }
       }
 
-      # Non-sensitive PostgreSQL connection settings
+      # ======================================================
+      # POSTGRESQL CONNECTION SETTINGS
+      # ======================================================
+
+      # Non-sensitive database connection information.
+      # The application no longer uses the postgres
+      # master account.
+
       environment = [
         {
           name  = "DB_HOST"
@@ -119,55 +108,75 @@ resource "aws_ecs_task_definition" "backend" {
         },
         {
           name  = "DB_USER"
-          value = "postgres"
+          value = "techchallenge1_app"
         }
       ]
 
-      # Securely inject the PostgreSQL password from AWS Secrets Manager
+      # ======================================================
+      # AWS SECRETS MANAGER
+      # ======================================================
+
+      # ECS retrieves the application password at task startup.
+      # The password is never included directly in Terraform.
+
       secrets = [
         {
           name      = "DB_PASSWORD"
-          valueFrom = "${aws_db_instance.main.master_user_secret[0].secret_arn}:password::"
+          valueFrom = aws_secretsmanager_secret.app_db_password.arn
         }
       ]
 
-      logConfiguration = {
-        logDriver = "awslogs"
+      # ======================================================
+      # BACKEND CONTAINER PORT
+      # ======================================================
 
-        options = {
-          "awslogs-group"         = aws_cloudwatch_log_group.backend.name
-          "awslogs-region"        = "us-east-2"
-          "awslogs-stream-prefix" = "backend"
-        }
-      }
-
-
-      # The Express backend listens on port 8080.
       portMappings = [
         {
           containerPort = 8080
           protocol      = "tcp"
         }
       ]
+
+      # ======================================================
+      # CLOUDWATCH LOGGING
+      # ======================================================
+
+      logConfiguration = {
+        logDriver = "awslogs"
+
+        options = {
+          "awslogs-group"         = aws_cloudwatch_log_group.backend.name
+          "awslogs-region"        = var.aws_region
+          "awslogs-stream-prefix" = "backend"
+        }
+      }
     }
   ])
 }
 
-# Frontend ECS Service
-# ------------------------
-
-# Keep the frontend application running on ECS Fargate.
+# ============================================================
+# FRONTEND ECS SERVICE
+# ============================================================
 
 resource "aws_ecs_service" "frontend" {
   name            = "techchallenge1-frontend-service"
   cluster         = aws_ecs_cluster.main.id
   task_definition = aws_ecs_task_definition.frontend.arn
 
-  # Start with one frontend task running
+  launch_type   = "FARGATE"
   desired_count = 0
 
-  # Run the container using serverless Fargate compute 
-  launch_type = "FARGATE"
+  # ==========================================================
+  # AUTOMATIC DEPLOYMENT ROLLBACK
+  # ==========================================================
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  # Jenkins and GitHub Actions manage deployment revisions
+  # and the running task count.
 
   lifecycle {
     ignore_changes = [
@@ -176,12 +185,19 @@ resource "aws_ecs_service" "frontend" {
     ]
   }
 
-  # Connect the frontend ECS service to the frontend ALB target group.
+  # ==========================================================
+  # APPLICATION LOAD BALANCER
+  # ==========================================================
+
   load_balancer {
     target_group_arn = aws_lb_target_group.frontend.arn
     container_name   = "frontend"
     container_port   = 8080
   }
+
+  # ==========================================================
+  # PRIVATE NETWORKING
+  # ==========================================================
 
   network_configuration {
     subnets = [
@@ -197,20 +213,28 @@ resource "aws_ecs_service" "frontend" {
   }
 }
 
-#  BACKEND ECS SERVICE
-# --------------------------------------------------
+# ============================================================
+# BACKEND ECS SERVICE
+# ============================================================
 
-# Keep the backend application running on ECS Fargate.
 resource "aws_ecs_service" "backend" {
   name            = "techchallenge1-backend-service"
   cluster         = aws_ecs_cluster.main.id
   task_definition = aws_ecs_task_definition.backend.arn
 
-  # Start with one backend task running.
+  launch_type   = "FARGATE"
   desired_count = 0
 
-  # Run the container using serverless Fargate compute.
-  launch_type = "FARGATE"
+  # ==========================================================
+  # AUTOMATIC DEPLOYMENT ROLLBACK
+  # ==========================================================
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  # Jenkins and GitHub Actions manage deployments.
 
   lifecycle {
     ignore_changes = [
@@ -219,12 +243,19 @@ resource "aws_ecs_service" "backend" {
     ]
   }
 
-  # Connect the backend ECS service to the backend ALB target group.
+  # ==========================================================
+  # APPLICATION LOAD BALANCER
+  # ==========================================================
+
   load_balancer {
     target_group_arn = aws_lb_target_group.backend.arn
     container_name   = "backend"
     container_port   = 8080
   }
+
+  # ==========================================================
+  # PRIVATE NETWORKING
+  # ==========================================================
 
   network_configuration {
     subnets = [

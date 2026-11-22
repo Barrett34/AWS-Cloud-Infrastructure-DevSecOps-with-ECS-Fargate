@@ -6,7 +6,7 @@
 
 resource "aws_appautoscaling_target" "frontend" {
   max_capacity       = 4
-  min_capacity       = 1
+  min_capacity       = 0
   resource_id        = "service/${aws_ecs_cluster.main.name}/${aws_ecs_service.frontend.name}"
   scalable_dimension = "ecs:service:DesiredCount"
   service_namespace  = "ecs"
@@ -42,7 +42,7 @@ resource "aws_appautoscaling_policy" "frontend_cpu" {
 
 resource "aws_appautoscaling_target" "backend" {
   max_capacity       = 4
-  min_capacity       = 1
+  min_capacity       = 0
   resource_id        = "service/${aws_ecs_cluster.main.name}/${aws_ecs_service.backend.name}"
   scalable_dimension = "ecs:service:DesiredCount"
   service_namespace  = "ecs"
