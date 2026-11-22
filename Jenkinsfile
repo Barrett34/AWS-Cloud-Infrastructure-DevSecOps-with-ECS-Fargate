@@ -278,7 +278,7 @@ pipeline {
                         --task-definition "$NEW_TASK_DEF_ARN" \
                         --region "$AWS_REGION" \
                         --no-cli-pager \
-                        -- desired-count 1
+                        --desired-count 1
                 '''
             }
         }
