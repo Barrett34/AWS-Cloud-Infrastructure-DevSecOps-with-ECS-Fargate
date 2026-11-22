@@ -1,465 +1,568 @@
-# DevOps Tech Challenge 1
+
+# Tech Challenge 1 V2 — AWS Cloud & DevSecOps Infrastructure
 
 ## Project Overview
 
-This project demonstrates how I containerized and deployed a frontend and backend application to AWS.
+Tech Challenge 1 V2 is an AWS Cloud and DevSecOps engineering project focused on designing, securing, automating, and managing containerized application infrastructure.
 
-The frontend is built with React, and the backend is built with Node.js and Express.
+The application consists of:
 
-I used Docker to containerize both applications, Terraform to create the AWS infrastructure, Amazon ECR to store the Docker images, and Amazon ECS with Fargate to run the containers.
+- React frontend
+- Node.js / Express backend
+- PostgreSQL database
 
-I also implemented two CI/CD deployment methods:
+The infrastructure is defined using Terraform, with Amazon ECS and AWS Fargate providing container orchestration and compute.
 
-- Jenkins
-- GitHub Actions / GitOps
+Two CI/CD pipelines are supported:
 
-Both pipelines can build the Docker images, push them to Amazon ECR, and deploy the application to Amazon ECS.
+1. Jenkins
+2. GitHub Actions
+
+The project incorporates infrastructure as code, container security, identity management, automated deployment, monitoring, and deployment reliability.
+
+**Current status:** Infrastructure configuration has been validated through Terraform. The V2 infrastructure has not been applied to AWS.
 
 ---
 
-## AWS Architecture w/ Jenkins CI/CD Pipeline
+## Architecture
 
-![AWS Architecture Jenkins](images/jenkins-diagram.png)
+### Jenkins CI/CD Architecture
 
-## GitOps Deployment Architecture
+![Jenkins Architecture](images/jenkins-diagram.png)
 
-![GitOps Deployment Flow](images/gitops-diagram.png)
+### GitHub Actions Deployment Architecture
 
-## Technologies Used
+![GitHub Actions Architecture](images/gitops-diagram.png)
 
-- AWS
-- Amazon ECS
-- AWS Fargate
-- Amazon ECR
+### Infrastructure Overview
+
+```text
+                 Internet
+                    |
+                    v
+         Application Load Balancer
+                    |
+          +---------+---------+
+          |                   |
+          v                   v
+    Frontend Target     Backend Target
+        Group               Group
+          |                   |
+          v                   v
+     ECS Fargate         ECS Fargate
+      Frontend             Backend
+          |                   |
+          |                   v
+          |             PostgreSQL RDS
+          |             Private Subnets
+          |                   |
+          |             KMS Encryption
+          |                   
+          +-------------------+
+                    |
+              CloudWatch
+```
+
+The frontend and backend ECS workloads are configured to run in private subnets.
+
+The Application Load Balancer provides the public entry point and routes traffic to the appropriate ECS target groups.
+
+---
+
+## Technology Stack
+
+| Category | Technologies |
+|----------|--------------|
+| Cloud Platform | AWS |
+| Infrastructure as Code | Terraform |
+| Containers | Docker |
+| Container Orchestration | Amazon ECS |
+| Serverless Compute | AWS Fargate |
+| Container Registry | Amazon ECR |
+| CI/CD | Jenkins, GitHub Actions |
+| Authentication | AWS IAM, GitHub OIDC |
+| Networking | VPC, Subnets, NAT Gateway, Internet Gateway |
+| Load Balancing | Application Load Balancer |
+| Database | Amazon RDS PostgreSQL |
+| Secrets Management | AWS Secrets Manager |
+| Encryption | AWS KMS |
+| Static Analysis | Semgrep |
+| Container Security | Trivy |
+| Infrastructure Security | Trivy IaC Scanning |
+| Logging | Amazon CloudWatch |
+| Metrics | Prometheus |
+| Visualization | Grafana |
+| Serverless Monitoring | AWS Lambda |
+| Scheduling | Amazon EventBridge Scheduler |
+| DNS / TLS | Amazon Route 53, AWS Certificate Manager |
+| Frontend | React |
+| Backend | Node.js, Express |
+
+---
+
+## AWS Networking Architecture
+
+Terraform defines a VPC using the following CIDR block:
+
+`10.0.0.0/16`
+
+The infrastructure includes two public and two private subnets distributed across two Availability Zones.
+
+| Subnet | CIDR | Availability Zone |
+|--------|------|-------------------|
+| Public Subnet 1 | 10.0.1.0/24 | us-east-2a |
+| Public Subnet 2 | 10.0.2.0/24 | us-east-2b |
+| Private Subnet 1 | 10.0.3.0/24 | us-east-2a |
+| Private Subnet 2 | 10.0.4.0/24 | us-east-2b |
+
+### Public Subnets
+
+The public subnets provide connectivity for:
+
 - Application Load Balancer
-- IAM
-- EC2
-- Docker
-- Terraform
-- Jenkins
-- GitHub Actions
-- GitHub OIDC
-- Git
-- React
-- Node.js
-- Express
+- NAT Gateway
+
+The Internet Gateway provides internet connectivity for public resources.
+
+### Private Subnets
+
+The private subnets host:
+
+- ECS frontend tasks
+- ECS backend tasks
+- PostgreSQL RDS database
+
+The ECS tasks are configured without public IP addresses.
+
+A NAT Gateway provides outbound internet access for private workloads.
+
+### Security Groups
+
+Security groups restrict access between application components.
+
+- Public HTTP traffic reaches the ALB on port 80.
+- ECS application traffic is routed through the ALB.
+- PostgreSQL accepts port 5432 connections from the backend ECS security group.
+- The RDS instance is not publicly accessible.
 
 ---
 
-## Application Structure
+## Amazon ECS and AWS Fargate
 
-The project contains two applications.
+The application uses Amazon ECS with the Fargate launch type.
 
-### Frontend
+Two ECS services are defined:
 
-The frontend is a React application that runs on port:
+- `techchallenge1-frontend-service`
+- `techchallenge1-backend-service`
 
-```text
-3000
-```
+Each task definition specifies:
 
-### Backend
+- 512 CPU units
+- 1024 MiB memory
+- Private networking
+- CloudWatch logging
+- Container images stored in Amazon ECR
 
-The backend is a Node.js/Express application that runs on port:
+### ECS Deployment Reliability
 
-```text
-8080
-```
+Both ECS services are configured with deployment circuit breakers.
 
-Keeping the frontend and backend separate allows them to be built, containerized, and deployed independently.
+This configuration allows ECS to detect failed rolling deployments and automatically roll back when a previous completed deployment is available.
 
----
+### ECS Auto Scaling
 
-# How to Run the Application Locally
+Terraform configures ECS Service Auto Scaling using average CPU utilization.
 
-## Prerequisites
+Configured target utilization:
 
-Make sure the following are installed:
+`50%`
 
-- Git
-- Node.js
-- npm
-- Docker
+The current autoscaling configuration defines a range of 1–4 tasks per service.
 
-## 1. Clone the Repository
-
-```bash
-git clone git@github.com:Barrett34/devops-tech-challenge1.git
-cd devops-tech-challenge1
-```
-
-## 2. Run the Backend
-
-From the project directory:
-
-```bash
-cd backend
-npm ci
-npm start
-```
-
-The `npm start` command runs:
-
-```text
-node index.js
-```
-
-The backend listens on port:
-
-```text
-8080
-```
-
-## 3. Run the Frontend
-
-Open another terminal from the project directory:
-
-```bash
-cd frontend
-npm ci
-npm start
-```
-
-The frontend starts using the React development server and listens on port:
-
-```text
-3000
-```
-
-Open the application in a browser at:
-
-```text
-http://localhost:3000
-```
+The infrastructure must be reviewed for consistency with the initial ECS `desired_count = 0` bootstrap configuration before deployment.
 
 ---
 
-# Running with Docker
+## Amazon ECR
 
-Both applications can also be run as Docker containers.
-
-From the root of the repository, build the backend image:
-
-```bash
-docker build -t techchallenge1-backend ./backend
-```
-
-Build the frontend image:
-
-```bash
-docker build -t techchallenge1-frontend ./frontend
-```
-
-Run the backend container:
-
-```bash
-docker run -p 8080:8080 techchallenge1-backend
-```
-
-Open another terminal and run the frontend container:
-
-```bash
-docker run -p 3000:3000 techchallenge1-frontend
-```
-
-Open:
+Two private Amazon ECR repositories are used:
 
 ```text
-http://localhost:3000
-```
-
-in a browser.
-
----
-
-# Docker
-
-The frontend and backend each have their own Dockerfile:
-
-```text
-frontend/Dockerfile
-backend/Dockerfile
-```
-
-Docker packages the application code and dependencies into images that can run consistently locally or in AWS.
-
----
-
-# Infrastructure as Code with Terraform
-
-Terraform was used to create and manage the AWS infrastructure for the application.
-
-The infrastructure includes resources such as:
-
-- ECR repositories
-- ECS cluster
-- ECS task definitions
-- ECS services
-- VPC networking resources
-- Security groups
-- Application Load Balancer
-- Target groups
-
-A typical Terraform workflow is:
-
-```bash
-terraform init
-terraform plan
-terraform apply
-```
-
-Using Terraform makes the infrastructure repeatable and allows infrastructure changes to be managed as code.
-
----
-
-# Amazon ECR
-
-Two Amazon Elastic Container Registry repositories are used:
-
-```text
-techchallenge1-backend
 techchallenge1-frontend
+techchallenge1-backend
 ```
 
-The CI/CD pipelines build the Docker images and push them to ECR.
+The CI/CD pipelines build and tag Docker images before publishing approved versions to ECR.
 
-Amazon ECS then pulls the images from ECR when deploying new containers.
+Unique image tags are used to identify deployment revisions.
 
----
-
-# Amazon ECS and Fargate
-
-Amazon ECS is used to orchestrate the application containers.
-
-AWS Fargate is used as the launch type, which allows the application containers to run without manually managing EC2 instances for the application workload.
-
-Separate ECS services are used for the frontend and backend.
+ECR image immutability protects existing tagged images from being overwritten.
 
 ---
 
-# Application Load Balancer
+## PostgreSQL Database Security
 
-An AWS Application Load Balancer provides the public entry point to the application.
+Amazon RDS PostgreSQL provides the application's relational database.
 
-The load balancer receives incoming HTTP traffic and routes requests to the ECS application through its configured target groups.
+Configuration includes:
 
-This allows users to access the application without connecting directly to individual ECS tasks.
+- PostgreSQL database engine
+- Private subnet placement
+- No public database access
+- Customer-managed KMS encryption
+- AWS-managed master password
+- Seven-day backup retention
+- TLS-encrypted database connections
 
----
+### Least-Privilege Database Access
 
-# Jenkins CI/CD Pipeline
+The application is designed to use a dedicated PostgreSQL account:
 
-Jenkins was installed on an Ubuntu EC2 instance.
+`techchallenge1_app`
 
-The Jenkins server connects to the GitHub repository and reads the project's `Jenkinsfile`.
+This account is separate from the RDS master account.
 
-The Jenkins deployment flow is:
+The application's database permissions are defined in:
 
 ```text
-GitHub
-   |
-   v
-Jenkins
-   |
-   v
-Build Docker Images
-   |
-   v
-Amazon ECR
-   |
-   v
-Amazon ECS
-   |
-   v
-AWS Fargate
+database/setup_app_user.sql
 ```
 
-The Jenkins pipeline performs the following steps:
+The application account is granted the database and schema permissions required for its workload without PostgreSQL administrator privileges.
 
-1. Checks out the source code.
-2. Builds the backend Docker image.
-3. Builds the frontend Docker image.
-4. Tags the Docker images.
-5. Authenticates with Amazon ECR.
-6. Pushes the images to ECR.
-7. Updates the ECS services.
-8. Waits for the ECS services to become stable.
+### Secrets Manager Integration
 
-The Jenkins EC2 instance uses an IAM role to communicate with the required AWS services.
+The application's database password is stored separately in AWS Secrets Manager.
+
+Terraform defines the application secret in:
+
+```text
+terraform/app_secret.tf
+```
+
+The ECS task execution role is granted access to retrieve the application secret.
+
+The backend receives database credentials through ECS secret injection rather than hard-coded application credentials.
+
+**Deployment prerequisite:** The PostgreSQL application role and corresponding secret value must be initialized before starting the backend ECS service.
 
 ---
 
-# GitHub Actions / GitOps Pipeline
+## Application Load Balancer
 
-I also implemented a GitOps-style deployment using GitHub Actions.
+The Application Load Balancer provides the public application entry point.
 
-The workflow is stored at:
+It uses separate target groups for frontend and backend services.
+
+Routing configuration:
+
+| Request Path | Destination |
+|--------------|-------------|
+| `/` | Frontend ECS service |
+| `/api` | Backend ECS service |
+| `/api/*` | Backend ECS service |
+
+The ALB also performs HTTP health checks.
+
+Access logs are configured for storage in Amazon S3.
+
+### HTTPS Configuration
+
+Route 53 and AWS Certificate Manager support an optional custom domain and TLS certificate.
+
+Custom domain support is disabled by default.
+
+The default development configuration uses HTTP on port 80.
+
+A production deployment should enable HTTPS and redirect HTTP requests to HTTPS.
+
+---
+
+## Jenkins CI/CD Pipeline
+
+The Jenkins pipeline is defined in:
+
+```text
+Jenkinsfile
+```
+
+The pipeline includes:
+
+1. GitHub source checkout
+2. Required tool verification
+3. Semgrep source-code security scanning
+4. Trivy Terraform security scanning
+5. Backend Docker image build
+6. Frontend Docker image build
+7. Trivy container image scanning
+8. Docker image tagging
+9. Manual deployment approval
+10. Amazon ECR authentication
+11. Image publication to ECR
+12. ECS backend deployment
+13. ECS frontend deployment
+14. ECS service stability verification
+
+### Deployment Approval
+
+A manual Jenkins approval stage prevents AWS deployment from proceeding automatically.
+
+The pipeline must receive approval before pushing images and updating ECS services.
+
+---
+
+## GitHub Actions CI/CD Pipeline
+
+The GitHub Actions workflow is located at:
 
 ```text
 .github/workflows/deploy-ecs.yml
 ```
 
-The workflow is triggered by changes pushed to the:
+The workflow is manually triggered using `workflow_dispatch`.
 
-```text
-gitops
-```
+The `deploy` input defaults to `false`.
 
-branch.
+### Security Job
 
-The deployment flow is:
+The security job performs:
 
-```text
-git push
-   |
-   v
-GitHub Actions
-   |
-   v
-AWS OIDC Authentication
-   |
-   v
-Build Docker Images
-   |
-   v
-Push Images to ECR
-   |
-   v
-Update ECS Services
-   |
-   v
-AWS Fargate Deployment
-```
+- Semgrep static application security scanning
+- Trivy filesystem vulnerability scanning
+- Trivy Terraform misconfiguration scanning
 
-The GitHub Actions workflow:
+### Image Security Job
 
-1. Checks out the repository.
-2. Authenticates with AWS.
-3. Logs into Amazon ECR.
-4. Builds the backend Docker image.
-5. Builds the frontend Docker image.
-6. Tags the Docker images.
-7. Pushes the images to ECR.
-8. Deploys the backend to ECS.
-9. Deploys the frontend to ECS.
-10. Waits for the ECS deployment to become stable.
+The image security job:
+
+- Builds both Docker images
+- Scans both images using Trivy
+- Exports the scanned images
+- Generates a SHA-256 checksum
+- Uploads the images as workflow artifacts
+
+### Deployment Job
+
+The deployment job runs only when explicitly authorized.
+
+It:
+
+1. Downloads the scanned images.
+2. Verifies image archive integrity.
+3. Loads the approved images.
+4. Authenticates to AWS using OIDC.
+5. Publishes images to Amazon ECR.
+6. Registers new ECS task definition revisions.
+7. Updates the ECS services.
+8. Waits for ECS deployment stability.
+
+The production environment provides additional deployment restrictions.
 
 ---
 
-# AWS Authentication with OIDC
+## AWS Authentication with GitHub OIDC
 
-GitHub Actions authenticates with AWS using OpenID Connect (OIDC).
+GitHub Actions uses OpenID Connect to authenticate with AWS.
 
-An AWS IAM OIDC identity provider was configured for GitHub Actions, and an IAM role allows the authorized GitHub repository to assume the role during the deployment workflow.
+This allows the deployment workflow to obtain temporary AWS credentials instead of storing long-lived AWS access keys as repository secrets.
 
-This allows GitHub Actions to obtain temporary AWS credentials instead of storing long-term AWS access keys in the GitHub repository.
+The IAM trust configuration is restricted to the authorized GitHub repository and production environment.
 
-The trust relationship is restricted to the project's GitHub repository and `gitops` branch.
-
----
-
-# CI/CD Comparison
-
-This project demonstrates two approaches to CI/CD.
-
-## Jenkins
-
-```text
-GitHub -> Jenkins -> Docker -> ECR -> ECS
-```
-
-Jenkins runs on an EC2 instance and manages the deployment pipeline.
-
-## GitHub Actions
-
-```text
-GitHub -> GitHub Actions -> Docker -> ECR -> ECS
-```
-
-GitHub Actions runs the deployment workflow directly from the repository and authenticates with AWS through OIDC.
-
-Both methods successfully deploy the application to the AWS ECS environment.
+AWS permissions are scoped to the resources required for deployment.
 
 ---
 
-# Deployment Verification
+## DevSecOps Security Controls
 
-The GitHub Actions deployment successfully completed:
+Security is incorporated into infrastructure and deployment configuration.
 
-```text
-Checkout repository             SUCCESS
-Configure AWS credentials       SUCCESS
-Login to Amazon ECR             SUCCESS
-Build backend image             SUCCESS
-Build frontend image            SUCCESS
-Tag Docker images               SUCCESS
-Push images to ECR              SUCCESS
-Deploy backend to ECS           SUCCESS
-Deploy frontend to ECS          SUCCESS
-Wait for ECS deployment         SUCCESS
-```
+| Security Control | Implementation |
+|------------------|----------------|
+| Source-code scanning | Semgrep |
+| Image vulnerability scanning | Trivy |
+| Terraform scanning | Trivy |
+| Image tag immutability | Amazon ECR |
+| Temporary CI credentials | GitHub OIDC |
+| Application secrets | AWS Secrets Manager |
+| Database encryption | AWS KMS |
+| Database access restrictions | Security groups |
+| Database authorization | Dedicated PostgreSQL role |
+| ECS container hardening | Read-only root filesystem, dropped capabilities |
+| Controlled deployment | Manual approval |
+| Failed deployment recovery | ECS deployment circuit breaker |
 
-The application was then successfully accessed through the AWS Application Load Balancer.
-
-This verified the complete deployment path:
-
-```text
-GitHub
-   |
-   v
-GitHub Actions
-   |
-   v
-Amazon ECR
-   |
-   v
-Amazon ECS / Fargate
-   |
-   v
-Application Load Balancer
-   |
-   v
-Browser
-```
+Terraform misconfiguration scanning initially operates in report-only mode so findings can be reviewed before introducing additional deployment-blocking policies.
 
 ---
 
-# Troubleshooting
+## Observability and Monitoring
 
-## Docker Port Conflict
+### Amazon CloudWatch
 
-During local testing, a Node.js process was already using one of the application ports.
+CloudWatch log groups collect application logs from both ECS services.
 
-I resolved the issue by stopping the existing process before starting the Docker container.
+The configured log retention period is seven days.
 
-## Jenkins GitHub Authentication
+### Prometheus
 
-Jenkins initially had trouble accessing the private GitHub repository.
+The Express backend exposes application metrics at:
 
-I configured SSH authentication so Jenkins could securely access the repository.
+```text
+/metrics
+```
 
-## GitHub Actions OIDC Authentication
+Metrics include:
 
-The GitHub Actions workflow initially failed while trying to assume the AWS IAM role through OIDC.
+- HTTP request counts
+- HTTP request durations
+- Application response status codes
+- Default Node.js process metrics
 
-I troubleshot the IAM trust relationship and updated the trust policy so the authorized repository and `gitops` branch could assume the AWS role.
+Prometheus can scrape this endpoint for metrics collection.
 
-After correcting the trust relationship, the AWS authentication step completed successfully.
+### Grafana
 
-## ECS Deployment Verification
+Grafana is used with the local Prometheus monitoring setup to visualize application metrics.
 
-The pipelines wait for the ECS services to reach a stable state before reporting a successful deployment.
+The local monitoring configuration is separate from the AWS infrastructure.
 
-This verifies that the updated containers successfully started in ECS.
+### AWS Lambda
+
+Terraform configures a Python Lambda function to check the backend endpoint through the ALB.
+
+### EventBridge Scheduler
+
+EventBridge Scheduler is configured to invoke the Lambda function every five minutes.
+
+The schedule is disabled by default and must be explicitly enabled when the application is deployed and ready.
 
 ---
 
-# What I Learned
+## Infrastructure as Code
 
-This project gave me hands-on experience building an end-to-end cloud deployment pipeline.
+Terraform configuration is located in:
 
-I learned how Docker, Terraform, Jenkins, GitHub Actions, Amazon ECR, Amazon ECS, AWS Fargate, IAM, OIDC, and load balancing work together.
+```text
+terraform/
+```
 
-I also gained experience troubleshooting Docker port conflicts, GitHub authentication, AWS IAM permissions, OIDC trust relationships, and ECS deployments.
+Terraform manages resources such as:
 
-The project helped me understand how a code change can move from a GitHub repository through an automated CI/CD pipeline and ultimately become a running containerized application in AWS.
+- VPC and networking
+- Internet Gateway and NAT Gateway
+- Security groups
+- Application Load Balancer
+- ECS services and task definitions
+- ECS Auto Scaling
+- ECR repositories
+- IAM roles and policies
+- PostgreSQL RDS
+- KMS encryption
+- Secrets Manager
+- CloudWatch
+- Lambda
+- EventBridge Scheduler
+- Optional Route 53 and ACM configuration
+
+### Terraform Validation
+
+The infrastructure was checked using:
+
+```bash
+terraform fmt
+terraform validate
+terraform plan
+```
+
+Latest reported plan summary:
+
+```text
+Plan: 54 to add, 1 to change, 0 to destroy.
+```
+
+This plan includes the dedicated application password secret.
+
+Terraform validation confirms configuration syntax and provider-level validation, while `terraform plan` previews infrastructure changes.
+
+These commands do not demonstrate successful live deployment.
+
+---
+
+## Deployment Preparation
+
+The infrastructure is currently maintained in validation-only mode.
+
+Before deploying to AWS, the following prerequisites must be addressed:
+
+1. Review Terraform plan details and expected AWS costs.
+2. Resolve the ECS autoscaling minimum-capacity and bootstrap-count interaction.
+3. Provision approved infrastructure.
+4. Initialize the dedicated PostgreSQL application role.
+5. Populate its matching Secrets Manager password.
+6. Confirm ECS task startup permissions and database connectivity.
+7. Publish container images through an approved CI/CD deployment.
+8. Verify ALB routing and ECS health checks.
+9. Verify CloudWatch logging and application metrics.
+10. Enable optional monitoring schedules and HTTPS only when ready.
+
+No AWS deployment should be initiated without explicit approval.
+
+---
+
+## Project Status
+
+| Component | Status |
+|-----------|--------|
+| Docker application configuration | Prepared |
+| Terraform infrastructure | Validated and planned |
+| ECS / Fargate resources | Defined in Terraform |
+| Jenkins pipeline | Configured |
+| GitHub Actions pipeline | Configured |
+| Semgrep scanning | Integrated |
+| Trivy container scanning | Integrated |
+| Terraform security scanning | Configured |
+| ECS deployment rollback | Configured |
+| RDS least-privilege role | SQL prepared |
+| Application Secrets Manager secret | Terraform configured |
+| CloudWatch | Configured |
+| Prometheus / Grafana | Local monitoring setup |
+| Lambda health check | Terraform configured |
+| EventBridge schedule | Configured, disabled |
+| Route 53 / ACM | Optional, disabled |
+| V2 AWS deployment | Not yet performed |
+
+---
+
+## Engineering Experience Demonstrated
+
+This project demonstrates hands-on experience with:
+
+- Designing AWS networking and application infrastructure
+- Building reusable infrastructure with Terraform
+- Containerizing frontend and backend applications
+- Configuring ECS Fargate task definitions and services
+- Managing container images in Amazon ECR
+- Implementing Jenkins and GitHub Actions CI/CD
+- Securing CI/CD authentication with GitHub OIDC
+- Integrating SAST and container security scanning
+- Implementing Terraform misconfiguration scanning
+- Designing private PostgreSQL database access
+- Using Secrets Manager and KMS for credential and data protection
+- Configuring ECS service scaling and rollback
+- Integrating application logging and monitoring
+
+The goal is to demonstrate practical AWS Cloud, infrastructure automation, deployment engineering, and DevSecOps knowledge.
+
+---
+
+## Repository
+
+GitHub:
+https://github.com/Barrett34/devops-tech-challenge1
+
+## Current Project Milestone
+
+Tech Challenge 1 V2 has reached the infrastructure configuration and security-hardening milestone.
+
+The next major milestone is controlled AWS provisioning and end-to-end deployment verification, subject to explicit approval.

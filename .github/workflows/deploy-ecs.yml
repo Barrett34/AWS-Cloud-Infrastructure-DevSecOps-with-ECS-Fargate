@@ -1,10 +1,11 @@
+
 name: Deploy to ECS
 
 on:
   workflow_dispatch:
     inputs:
       deploy:
-        description: 'Allow deployment to AWS ECS'
+        description: "Allow deployment to AWS ECS"
         required: true
         type: boolean
         default: false
@@ -23,9 +24,15 @@ env:
   ECS_CLUSTER: techchallenge1-cluster
   FRONTEND_SERVICE: techchallenge1-frontend-service
   BACKEND_SERVICE: techchallenge1-backend-service
+
   IMAGE_TAG: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
 
 jobs:
+
+  # ==========================================================
+  # SECURITY SCANNING
+  # ==========================================================
+
   security:
     name: Security Scanning
     runs-on: ubuntu-latest
@@ -41,6 +48,7 @@ jobs:
             -w /src \
             semgrep/semgrep:latest \
             semgrep scan --config auto --error --verbose .
+
       - name: Run Trivy Filesystem Scan
         run: |
           docker run --rm \
@@ -50,6 +58,23 @@ jobs:
             --severity HIGH,CRITICAL \
             --exit-code 1 \
             /workspace
+
+      # Scan Terraform for insecure infrastructure settings.
+      # Report-only initially; findings do not fail the workflow.
+      - name: Run Terraform Security Scan
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            aquasec/trivy:latest \
+            config \
+            --scanners misconfig \
+            --severity HIGH,CRITICAL \
+            --exit-code 0 \
+            /workspace/terraform
+
+  # ==========================================================
+  # DOCKER IMAGE SECURITY
+  # ==========================================================
 
   image-security:
     name: Docker Image Security
@@ -71,27 +96,27 @@ jobs:
           docker build \
             -t "$FRONTEND_REPO:${IMAGE_TAG}" \
             ./frontend
-      
-            # Scan backend image for HIGH and CRITICAL vulnerabilities
+
       - name: Scan Backend Docker Image
         run: |
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy:latest \
-            image --severity HIGH,CRITICAL \
+            image \
+            --severity HIGH,CRITICAL \
             --exit-code 1 \
             "$BACKEND_REPO:${IMAGE_TAG}"
 
-      # Scan frontend image for HIGH and CRITICAL vulnerabilities
       - name: Scan Frontend Docker Image
         run: |
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy:latest \
-            image --severity HIGH,CRITICAL \
+            image \
+            --severity HIGH,CRITICAL \
             --exit-code 1 \
             "$FRONTEND_REPO:${IMAGE_TAG}"
-      
+
       - name: Export Scanned Docker Images
         run: |
           docker save \
@@ -112,19 +137,24 @@ jobs:
             scanned-images.tar.sha256
           retention-days: 1
           if-no-files-found: error
-      
+
+  # ==========================================================
+  # AWS DEPLOYMENT
+  # ==========================================================
+
   deploy:
     needs: [security, image-security]
+
     permissions:
       id-token: write
       contents: read
       actions: read
+
     if: ${{ inputs.deploy == true }}
     runs-on: ubuntu-latest
     environment: production
 
     steps:
-      # Download the repository code into the GitHub Actions runner.
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
@@ -141,43 +171,38 @@ jobs:
         run: |
           docker load -i scanned-images.tar
 
-      # Use GitHub OIDC to assume the AWS IAM role.
-      # No permanent AWS access keys are stored in GitHub.
-      - name: Configure AWS credentials
+      - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c
         with:
           role-to-assume: arn:aws:iam::190771706951:role/techchallenge1-github-actions-role
           aws-region: ${{ env.AWS_REGION }}
 
-      # Authenticate Docker with Amazon ECR.
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783
 
-     
-      # Add the ECR repository address to both Docker images.
-      - name: Tag Docker images
+      - name: Tag Docker Images
         run: |
           docker tag \
-            $BACKEND_REPO:${IMAGE_TAG} \
-            $ECR_REGISTRY/$BACKEND_REPO:${IMAGE_TAG}
+            "$BACKEND_REPO:${IMAGE_TAG}" \
+            "$ECR_REGISTRY/$BACKEND_REPO:${IMAGE_TAG}"
 
           docker tag \
-            $FRONTEND_REPO:${IMAGE_TAG} \
-            $ECR_REGISTRY/$FRONTEND_REPO:${IMAGE_TAG}
+            "$FRONTEND_REPO:${IMAGE_TAG}" \
+            "$ECR_REGISTRY/$FRONTEND_REPO:${IMAGE_TAG}"
 
-      # Upload the new images to Amazon ECR.
-      - name: Push images to ECR
+      - name: Push Images to ECR
         run: |
-          docker push $ECR_REGISTRY/$BACKEND_REPO:${IMAGE_TAG}
-          docker push $ECR_REGISTRY/$FRONTEND_REPO:${IMAGE_TAG}
+          docker push "$ECR_REGISTRY/$BACKEND_REPO:${IMAGE_TAG}"
+          docker push "$ECR_REGISTRY/$FRONTEND_REPO:${IMAGE_TAG}"
 
-      # Register new ECS task definition revisions using uniquely tagged images.
-      # Update ECS services to deploy the exact images that passed security scanning.
-      - name: Deploy backend to ECS
+      # ========================================================
+      # DEPLOY BACKEND
+      # ========================================================
+
+      - name: Deploy Backend to ECS
         run: |
           set -e
 
-          # Retrieve the task definition currently used by the backend service
           TASK_DEF_ARN=$(aws ecs describe-services \
             --cluster "$ECS_CLUSTER" \
             --services "$BACKEND_SERVICE" \
@@ -185,7 +210,6 @@ jobs:
             --query 'services[0].taskDefinition' \
             --output text)
 
-          # Download the current task definition
           aws ecs describe-task-definition \
             --task-definition "$TASK_DEF_ARN" \
             --region "$AWS_REGION" \
@@ -194,27 +218,29 @@ jobs:
 
           jq -e '
             any(.containerDefinitions[]; .name == "backend")
-          ' backend-task-definition.json > /dev/null || {
-            echo "ERROR: Backend container not found in ECS task definition."
-            exit 1
-          }
+          ' backend-task-definition.json > /dev/null
 
-          # Replace the backend image with the current Git commit image
           jq --arg IMAGE "$ECR_REGISTRY/$BACKEND_REPO:${IMAGE_TAG}" \
-          'del(.taskDefinitionArn, .revision, .status,
-              .requiresAttributes, .compatibilities,
-              .registeredAt, .registeredBy)
-          | (.containerDefinitions[] | select(.name == "backend") | .image) = $IMAGE' \
-          backend-task-definition.json > backend-task-definition-new.json
+            'del(
+              .taskDefinitionArn,
+              .revision,
+              .status,
+              .requiresAttributes,
+              .compatibilities,
+              .registeredAt,
+              .registeredBy
+            )
+            | (.containerDefinitions[]
+               | select(.name == "backend")
+               | .image) = $IMAGE' \
+            backend-task-definition.json > backend-task-definition-new.json
 
-          # Register a new ECS task definition revision
           NEW_TASK_DEF_ARN=$(aws ecs register-task-definition \
             --cli-input-json file://backend-task-definition-new.json \
             --region "$AWS_REGION" \
             --query 'taskDefinition.taskDefinitionArn' \
             --output text)
 
-          # Deploy the new revision to the backend ECS service
           aws ecs update-service \
             --cluster "$ECS_CLUSTER" \
             --service "$BACKEND_SERVICE" \
@@ -222,11 +248,14 @@ jobs:
             --desired-count 1 \
             --region "$AWS_REGION"
 
-      - name: Deploy frontend to ECS
+      # ========================================================
+      # DEPLOY FRONTEND
+      # ========================================================
+
+      - name: Deploy Frontend to ECS
         run: |
           set -e
 
-          # Retrieve the frontend service's current task definition
           TASK_DEF_ARN=$(aws ecs describe-services \
             --cluster "$ECS_CLUSTER" \
             --services "$FRONTEND_SERVICE" \
@@ -234,37 +263,37 @@ jobs:
             --query 'services[0].taskDefinition' \
             --output text)
 
-          # Download the current frontend task definition
           aws ecs describe-task-definition \
             --task-definition "$TASK_DEF_ARN" \
             --region "$AWS_REGION" \
             --query 'taskDefinition' \
             --output json > frontend-task-definition.json
-          
-          # Verify the frontend container exists in the task definition
+
           jq -e '
             any(.containerDefinitions[]; .name == "frontend")
-          ' frontend-task-definition.json > /dev/null || {
-            echo "ERROR: Frontend container not found in ECS task definition."
-            exit 1
-          }
+          ' frontend-task-definition.json > /dev/null
 
-          # Update the frontend image using the Git commit SHA
           jq --arg IMAGE "$ECR_REGISTRY/$FRONTEND_REPO:${IMAGE_TAG}" \
-          'del(.taskDefinitionArn, .revision, .status,
-              .requiresAttributes, .compatibilities,
-              .registeredAt, .registeredBy)
-          | (.containerDefinitions[] | select(.name == "frontend") | .image) = $IMAGE' \
-          frontend-task-definition.json > frontend-task-definition-new.json
+            'del(
+              .taskDefinitionArn,
+              .revision,
+              .status,
+              .requiresAttributes,
+              .compatibilities,
+              .registeredAt,
+              .registeredBy
+            )
+            | (.containerDefinitions[]
+               | select(.name == "frontend")
+               | .image) = $IMAGE' \
+            frontend-task-definition.json > frontend-task-definition-new.json
 
-          # Register a new ECS task definition revision
           NEW_TASK_DEF_ARN=$(aws ecs register-task-definition \
             --cli-input-json file://frontend-task-definition-new.json \
             --region "$AWS_REGION" \
             --query 'taskDefinition.taskDefinitionArn' \
             --output text)
 
-          # Update the frontend ECS service
           aws ecs update-service \
             --cluster "$ECS_CLUSTER" \
             --service "$FRONTEND_SERVICE" \
@@ -272,10 +301,9 @@ jobs:
             --desired-count 1 \
             --region "$AWS_REGION"
 
-      # Wait until ECS finishes replacing the old Fargate tasks.
-      - name: Wait for ECS deployment
+      - name: Wait for ECS Deployment
         run: |
           aws ecs wait services-stable \
-            --cluster $ECS_CLUSTER \
-            --services $BACKEND_SERVICE $FRONTEND_SERVICE \
-            --region $AWS_REGION
+            --cluster "$ECS_CLUSTER" \
+            --services "$BACKEND_SERVICE" "$FRONTEND_SERVICE" \
+            --region "$AWS_REGION"
